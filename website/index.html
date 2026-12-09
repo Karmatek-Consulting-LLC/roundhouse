@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Roundhouse — a self-hosted home for your MCP servers</title>
-<meta name="description" content="Write an MCP tool in the browser, hit deploy, and a containerized FastMCP server is live at a stable URL — ready for Claude Desktop, Claude Code, or any MCP client." />
+<title>Roundhouse: a self-hosted home for your MCP servers</title>
+<meta name="description" content="Write an MCP tool in the browser and hit deploy. Roundhouse runs it as a containerized FastMCP server at a stable URL that Claude Desktop, Claude Code, or any MCP client can reach." />
 <meta property="og:title" content="Roundhouse" />
-<meta property="og:description" content="A self-hosted home for your MCP servers. Write a tool, hit deploy — live at a stable URL for any MCP client." />
+<meta property="og:description" content="A self-hosted home for your MCP servers. Write a tool, hit deploy, and any MCP client can reach it at a stable URL." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://roundhousemcp.com/" />
 <meta property="og:image" content="https://roundhousemcp.com/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Roundhouse — every MCP server needs a home. Self-hosted MCP platform." />
+<meta property="og:image:alt" content="Roundhouse: every MCP server needs a home. Self-hosted MCP platform." />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Roundhouse" />
-<meta name="twitter:description" content="A self-hosted home for your MCP servers. Write a tool, hit deploy — live at a stable URL for any MCP client." />
+<meta name="twitter:description" content="A self-hosted home for your MCP servers. Write a tool, hit deploy, and any MCP client can reach it at a stable URL." />
 <meta name="twitter:image" content="https://roundhousemcp.com/og.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 68' fill='none' stroke-width='6' stroke-linecap='round'%3E%3Cg stroke='%23ece7dd'%3E%3Cpath d='M 20 50 A 40 40 0 0 1 100 50'/%3E%3C/g%3E%3Cg stroke='%23c2693a'%3E%3Cline x1='60' y1='63' x2='60' y2='28'/%3E%3Ccircle cx='60' cy='50' r='6' fill='%23c2693a'/%3E%3C/g%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -576,9 +576,9 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
       <span class="tag reveal in">Self-hosted MCP platform</span>
       <h1 class="reveal in d1">Every MCP<br/>server needs<br/>a <span class="copper">home.</span></h1>
       <p class="hero-sub reveal in d2">
-        Write a tool in the browser. Hit deploy. A containerized FastMCP server is
-        live at a <em>stable URL</em> — ready for Claude Desktop, Claude Code,
-        or any MCP client.
+        Write a tool in the browser and hit deploy. Roundhouse builds a
+        containerized FastMCP server and serves it at a <em>stable URL</em> that
+        Claude Desktop, Claude Code, or any MCP client can connect to.
       </p>
       <div class="cta-row reveal in d3">
         <button class="cta-main" id="hero-copy" title="Copy to clipboard">
@@ -618,7 +618,7 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
         <circle class="hub" cx="300" cy="310" r="24"/>
         <circle class="hub-core" cx="300" cy="310" r="7"/>
       </svg>
-      <div class="tt-caption">fig. 01 — roundhouse, plan view · one stall per deployed server</div>
+      <div class="tt-caption">fig. 01 · roundhouse, plan view · one stall per deployed server</div>
     </div>
   </div>
 </header>
@@ -639,13 +639,13 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
         <span class="tag">Departures</span>
         <h2>Now serving</h2>
       </div>
-      <div class="board-clock" id="board-clock">PLATFORM :3080 — ALL SERVICES NOMINAL</div>
+      <div class="board-clock" id="board-clock">PLATFORM :3080 · ALL SERVICES NOMINAL</div>
     </div>
     <div class="board reveal d1" id="board-el">
       <div class="board-cols"><span>Engine</span><span>Route</span><span>Status</span><span></span></div>
       <!-- rows injected by JS -->
     </div>
-    <p class="board-foot reveal d2">Every deployed server gets a stable route: <b>http://&lt;host&gt;:3080/s/&lt;name&gt;/mcp</b> — shared across your team, secured with scoped bearer tokens.</p>
+    <p class="board-foot reveal d2">Each deployed server gets a stable route: <b>http://&lt;host&gt;:3080/s/&lt;name&gt;/mcp</b>. Your whole team connects to the same URL with scoped bearer tokens.</p>
   </div>
 </section>
 
@@ -657,24 +657,24 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
       <h2 class="reveal d1">MCP's deploy story is <span class="strike">scripts on a laptop</span><br/>a platform.</h2>
       <div class="why-copy">
         <p class="reveal d1">
-          Network engineers and developers are sitting on years of scripts and hard-won
-          automation that belong in the new paradigm — AI running lead, your tooling on
-          call. Plugging that code in shouldn't mean mastering the MCP spec <em>and</em>
-          a DevOps pipeline in the same week. And for Federal and air-gapped networks,
-          cloud-hosted platforms were never on the table:
-          <strong>no connectivity, no integrations, no option.</strong>
+          You have years of scripts and automation that an AI agent could be calling
+          today. Getting that code in front of Claude shouldn't mean learning the MCP
+          spec <em>and</em> a DevOps pipeline in the same week. Federal and air-gapped
+          networks rule out cloud-hosted platforms:
+          <strong>with no outside connectivity, a hosted service can't reach the
+          systems your tools talk to.</strong>
         </p>
         <p class="reveal d2">
-          The big vendors won't save you either — they ship MCP servers for <em>their</em>
-          products. The tools your team actually needs are custom: your network, your
-          phone system, your runbooks, that one legacy system everything depends on.
-          Roundhouse runs entirely on your hardware and gives each of them a permanent
-          stall: codegen, an image build, a container behind Traefik, and a URL that
-          never moves — with scoped bearer tokens from day one.
+          Vendors ship MCP servers for <em>their</em> products. Your team needs tools
+          for your network, your phone system, your runbooks, and the legacy system
+          the rest depend on. Roundhouse runs on your hardware and gives each tool a
+          permanent stall. It generates the code, builds the image, runs the container
+          behind Traefik, and serves it at a URL that stays put, with scoped bearer
+          tokens from day one.
         </p>
         <div class="pull reveal d3">
-          It turns <span class="copper">“I wrote a tool”</span> into
-          <span class="copper">“my team can use it from Claude.”</span>
+          Write a tool once, and
+          <span class="copper">your whole team can call it from Claude.</span>
         </div>
       </div>
     </div>
@@ -691,19 +691,19 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
     <div class="bay-grid">
       <div class="bay reveal"><div class="num">Bay 01</div>
         <h3>Codegen → Deploy</h3>
-        <p>Define primitives in a structured form — or paste raw Python. Roundhouse generates <code>server.py</code> + <code>Dockerfile</code>, builds the image, and runs the container behind Traefik.</p>
+        <p>Define primitives in a structured form or paste raw Python. Roundhouse generates <code>server.py</code> + <code>Dockerfile</code>, builds the image, and runs the container behind Traefik.</p>
       </div>
       <div class="bay reveal d1"><div class="num">Bay 02</div>
         <h3>Centralized URLs</h3>
-        <p>One stable URL per server, shared across your team. No tunnel hacks, no port juggling. Traefik routes clients <em>straight to the container</em> — never proxied on the hot path.</p>
+        <p>Each server gets one stable URL that your whole team shares, so you can retire the tunnels and stop tracking ports. Traefik routes clients <em>straight to the container</em>, with no extra proxy on the hot path.</p>
       </div>
       <div class="bay reveal d2"><div class="num">Bay 03</div>
         <h3>Auth on day one</h3>
-        <p>Scoped bearer tokens out of the box, enforced per-tool by middleware. Encrypted at rest. Swap in OIDC when you outgrow them — not before you need to.</p>
+        <p>Roundhouse issues scoped bearer tokens and encrypts them at rest. Middleware enforces the scopes per tool. Swap in OIDC when you outgrow tokens.</p>
       </div>
       <div class="bay reveal"><div class="num">Bay 04</div>
         <h3>Lifecycle, visible</h3>
-        <p>Status, logs, redeploys, scopes, and tokens — all in the same two-pane editor. Batched changes deploy together with one <code>Save &amp; Redeploy</code>.</p>
+        <p>Check status, read logs, and manage scopes and tokens from the same two-pane editor. Batch your changes and ship them together with one <code>Save &amp; Redeploy</code>.</p>
       </div>
       <div class="bay reveal d1"><div class="num">Bay 05</div>
         <h3>Three server modes</h3>
@@ -711,7 +711,7 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
       </div>
       <div class="bay reveal d2"><div class="num">Bay 06</div>
         <h3>Docker or K8s</h3>
-        <p>Run it on a laptop with <code>docker compose</code>, a Swarm cluster, or <strong>Kubernetes</strong> via the Helm chart — RBAC-scoped, rootless builds, no Docker socket exposed.</p>
+        <p>Run it on a laptop with <code>docker compose</code>, on a Swarm cluster, or on <strong>Kubernetes</strong> via the Helm chart. The chart scopes RBAC, builds images rootless, and exposes no Docker socket.</p>
       </div>
     </div>
   </div>
@@ -729,22 +729,22 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
       <div class="station">
         <span class="dot"></span><span class="s-num">STOP 01</span>
         <h3>Write</h3>
-        <p>Describe a tool's inputs, outputs, and body in a form — or paste a whole <code>server.py</code>. Your call.</p>
+        <p>Describe a tool's inputs, outputs, and body in a form, or paste a whole <code>server.py</code>.</p>
       </div>
       <div class="station">
         <span class="dot"></span><span class="s-num">STOP 02</span>
         <h3>Generate</h3>
-        <p>Roundhouse writes the FastMCP server and its <code>Dockerfile</code>. You review it in the editor, like any other code.</p>
+        <p>Roundhouse writes the FastMCP server and its <code>Dockerfile</code>. You review both in the editor as you would any other code.</p>
       </div>
       <div class="station">
         <span class="dot"></span><span class="s-num">STOP 03</span>
         <h3>Build</h3>
-        <p>The image is built and the container spun up behind Traefik — health-checked, logged, capped.</p>
+        <p>Roundhouse builds the image and starts the container behind Traefik, with health checks, logs, and resource caps.</p>
       </div>
       <div class="station">
         <span class="dot"></span><span class="s-num">STOP 04</span>
         <h3>Dispatch</h3>
-        <p>Live at <code>/s/your-server/mcp</code>. Mint a scoped token, point Claude at it, done.</p>
+        <p>Your server is live at <code>/s/your-server/mcp</code>. Mint a scoped token and point Claude at it.</p>
       </div>
     </div>
 
@@ -790,12 +790,12 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
       <div>
         <h2 class="reveal d1">Up and running before your coffee cools</h2>
         <p class="qs-note reveal d2">
-          Requires Docker and Docker Compose — nothing else. Tail
-          <code>docker compose logs -f platform-api</code>; once it prints
-          <code>Application startup complete</code>, open
+          You need Docker and Docker Compose. Tail
+          <code>docker compose logs -f platform-api</code> until it prints
+          <code>Application startup complete</code>, then open
           <code>http://localhost:3080</code> and sign in with the seed admin.
-          From there, the <a href="/docs/">field manual</a> covers every surface —
-          creating servers, tokens, usage metrics, and platform administration.
+          The <a href="/docs/">field manual</a> covers creating servers, tokens,
+          usage metrics, and platform administration.
         </p>
         <div class="tabs reveal d3" role="tablist">
           <button class="tab on" data-pane="desktop" role="tab">Claude Desktop</button>
@@ -820,7 +820,7 @@ footer { border-top: 1px solid var(--line-soft); background: var(--iron-2); }
         </div>
       </div>
       <div class="term reveal d2">
-        <div class="term-bar">quick start — three commands <button class="copy-btn" data-copy="qs">Copy</button></div>
+        <div class="term-bar">quick start · three commands <button class="copy-btn" data-copy="qs">Copy</button></div>
         <pre id="copy-qs"><span class="ps">$</span> curl -O https://raw.githubusercontent.com/Karmatek-Consulting-LLC/roundhouse/main/docker-compose.yml
 <span class="ps">$</span> docker compose up -d
 <span class="ps">$</span> docker compose logs -f platform-api
