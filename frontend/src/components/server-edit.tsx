@@ -565,6 +565,11 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
   const [memoryLimit, setMemoryLimit] = useState<string>(server.memory_limit_mb != null ? String(server.memory_limit_mb) : "");
   const [savedCpuLimit, setSavedCpuLimit] = useState<string>(cpuLimit);
   const [savedMemoryLimit, setSavedMemoryLimit] = useState<string>(memoryLimit);
+  // Same convention: empty string = unlimited.
+  const [rateLimit, setRateLimit] = useState<string>(server.rate_limit_rpm != null ? String(server.rate_limit_rpm) : "");
+  const [maxConcurrent, setMaxConcurrent] = useState<string>(server.max_concurrent != null ? String(server.max_concurrent) : "");
+  const [savedRateLimit, setSavedRateLimit] = useState<string>(rateLimit);
+  const [savedMaxConcurrent, setSavedMaxConcurrent] = useState<string>(maxConcurrent);
   const [placement, setPlacement] = useState<PlacementConstraint[]>(server.placement_constraints ?? []);
   const [savedPlacement, setSavedPlacement] = useState<PlacementConstraint[]>(server.placement_constraints ?? []);
   const [replicaLimits, setReplicaLimits] = useState<{
@@ -585,8 +590,9 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
   const descDirty = description !== savedDescription;
   const replicasDirty = replicas !== savedReplicas;
   const resourcesDirty = cpuLimit !== savedCpuLimit || memoryLimit !== savedMemoryLimit;
+  const limitsDirty = rateLimit !== savedRateLimit || maxConcurrent !== savedMaxConcurrent;
   const placementDirty = placementKey(placement) !== placementKey(savedPlacement);
-  const dirty = descDirty || replicasDirty || resourcesDirty || placementDirty;
+  const dirty = descDirty || replicasDirty || resourcesDirty || limitsDirty || placementDirty;
 
   async function save() {
     setError(null);
@@ -604,11 +610,21 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
         }));
       }
       if (placementDirty) tasks.push(api.updateServerPlacement(serverName, placement));
+      if (limitsDirty) {
+        const rpm = parseInt(rateLimit, 10);
+        const conc = parseInt(maxConcurrent, 10);
+        tasks.push(api.updateServerCallLimits(serverName, {
+          rate_limit_rpm: !Number.isNaN(rpm) && rpm > 0 ? rpm : null,
+          max_concurrent: !Number.isNaN(conc) && conc > 0 ? conc : null,
+        }));
+      }
       await Promise.all(tasks);
       setSavedDescription(description);
       setSavedReplicas(replicas);
       setSavedCpuLimit(cpuLimit);
       setSavedMemoryLimit(memoryLimit);
+      setSavedRateLimit(rateLimit);
+      setSavedMaxConcurrent(maxConcurrent);
       setSavedPlacement(placement);
       onSaved();
     } catch (e) {
@@ -623,6 +639,8 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
     setReplicas(savedReplicas);
     setCpuLimit(savedCpuLimit);
     setMemoryLimit(savedMemoryLimit);
+    setRateLimit(savedRateLimit);
+    setMaxConcurrent(savedMaxConcurrent);
     setPlacement(savedPlacement);
     setError(null);
   }
@@ -767,6 +785,54 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
             />
           </div>
         </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Call limits</Label>
+        <p className="text-xs text-muted-foreground">
+          One budget shared by <strong>every tool, resource and prompt</strong> on this server, across all
+          callers. Blank = unlimited. Per-tool limits still apply on top. Enforced per replica, so with{" "}
+          {server.replicas_desired ?? 1} replica{(server.replicas_desired ?? 1) === 1 ? "" : "s"} the effective
+          ceiling is {(server.replicas_desired ?? 1) === 1 ? "the value shown" : `${server.replicas_desired}× the value shown`}.
+          Changes take effect on the next <strong>Redeploy</strong>.
+        </p>
+        <div className="grid grid-cols-2 gap-3 max-w-md">
+          <div className="grid gap-1">
+            <Label className="text-xs text-muted-foreground">Calls per minute</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="Unlimited"
+              value={rateLimit}
+              onChange={(e) => setRateLimit(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-xs text-muted-foreground">Max concurrent calls</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="Unlimited"
+              value={maxConcurrent}
+              onChange={(e) => setMaxConcurrent(e.target.value)}
+            />
+          </div>
+        </div>
+        {(rateLimit !== "" || maxConcurrent !== "") && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-fit text-muted-foreground"
+            onClick={() => {
+              setRateLimit("");
+              setMaxConcurrent("");
+            }}
+          >
+            Remove limits (unlimited)
+          </Button>
+        )}
       </div>
 
       <PlacementSelector selected={placement} onChange={setPlacement} disabled={saving} />

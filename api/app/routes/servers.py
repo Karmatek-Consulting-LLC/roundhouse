@@ -265,6 +265,8 @@ def _to_response(
         "placement_constraints": spec.placement_constraints if spec else [],
         "cpu_limit": spec.cpu_limit if spec else None,
         "memory_limit_mb": spec.memory_limit_mb if spec else None,
+        "rate_limit_rpm": spec.rate_limit_rpm if spec else None,
+        "max_concurrent": spec.max_concurrent if spec else None,
         "git_url": spec.git_url if spec else None,
         "git_ref": spec.git_ref if spec else None,
         # Remote-proxy config (secret header values are never echoed - only the
@@ -1277,6 +1279,32 @@ def update_resources(
     _sa.mark_redeploy_required(db, name)
     snap = get_docker().get_server(name) or _missing_snapshot(name)
     return _to_response(db, snap, spec)
+
+
+class CallLimitsIn(BaseModel):
+    # None = unlimited.
+    rate_limit_rpm: int | None = Field(default=None, ge=1, le=1_000_000)
+    max_concurrent: int | None = Field(default=None, ge=1, le=10_000)
+
+
+@router.put("/{name}/limits")
+def update_call_limits(
+    name: str,
+    payload: CallLimitsIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Server-wide call budget shared by every primitive and caller. Applied
+    on the next redeploy; per-primitive limits still apply on top."""
+    _assert_access(db, user, name)
+    spec = _ensure_spec(db, name)
+    spec.rate_limit_rpm = payload.rate_limit_rpm
+    spec.max_concurrent = payload.max_concurrent
+    audit_record(db, user, "server.limits", "server", name, {
+        "rate_limit_rpm": payload.rate_limit_rpm,
+        "max_concurrent": payload.max_concurrent,
+    })
+    return _save_and_respond(db, spec)
 
 
 class PlacementIn(BaseModel):
