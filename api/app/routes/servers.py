@@ -19,7 +19,7 @@ from app.audit import record as audit_record
 from app.config import get_settings
 from app.db import get_db
 from app.deps import current_user
-from app.models import ServerOwner, ServerScope, User
+from app.models import ServerOwner, ServerScope, ServerUsageTotal, User
 from app.services import codegen, discovery, global_env, permissions
 from app.services.docker import DockerError, DockerNotFoundError, RegistryRequiredError, get_docker
 from app.services.git_manifest import parse_manifest
@@ -225,6 +225,7 @@ def _to_response(
     owner_email: str | None = None
     if owner_row and owner_row.owner:
         owner_email = owner_row.owner.email
+    usage = db.get(ServerUsageTotal, name) if name else None
     return {
         "name": name,
         "template": snap.get("template") or "custom",
@@ -252,6 +253,10 @@ def _to_response(
             if owner_row and owner_row.redeploy_required_at
             else None
         ),
+        # Lifetime counters (not subject to request_events retention).
+        "total_calls": usage.total_calls if usage else 0,
+        "total_errors": usage.total_errors if usage else 0,
+        "last_call_at": usage.last_call_at.isoformat() if usage and usage.last_call_at else None,
         "created_at": snap.get("created_at"),
         "replicas_desired": service.effective_replicas(spec),
         "replicas_running": int(snap.get("replicas_running") or 0),
@@ -1199,6 +1204,7 @@ def destroy(name: str, user: User = Depends(current_user), db: Session = Depends
         if not db.query(ServerOwner).filter(ServerOwner.server_name == name).first():
             raise HTTPException(status_code=404, detail=f"Server '{name}' not found")
         logger.warning("Clearing orphaned registration for '%s' (no Docker service to remove)", name)
+    db.query(ServerUsageTotal).filter(ServerUsageTotal.server_name == name).delete()
     service.store.delete(name)
     db.query(ServerOwner).filter(ServerOwner.server_name == name).delete()
     audit_record(db, user, "server.delete", "server", name)

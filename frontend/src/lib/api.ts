@@ -525,6 +525,12 @@ export interface Server {
   global_env?: EnvVar[];
   owner_id: string | null;
   owner_email: string | null;
+  /** Lifetime calls/errors since the server was created (or since usage tracking
+   * started), unaffected by event retention. */
+  total_calls?: number;
+  total_errors?: number;
+  /** ISO timestamp of the most recent call, or null if never called. */
+  last_call_at?: string | null;
   created_at: string | null;
   replicas_desired: number;
   replicas_running: number;
