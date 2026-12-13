@@ -34,6 +34,8 @@ import {
   Boxes,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FileCode,
   FileText,
   Files,
@@ -128,9 +130,10 @@ interface RightRailProps {
   /** Called after the server is deleted - parent should navigate home. */
   onDeleted: () => void;
   gotoPrimitive: (name: string) => void;
+  gotoOverview: () => void;
 }
 
-function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrimitive }: RightRailProps) {
+function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrimitive, gotoOverview }: RightRailProps) {
   if (selection.kind === "overview") {
     return (
       <OverviewRail
@@ -182,6 +185,16 @@ function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrim
         <RailHeader>
           Editing: <span className="font-mono">{prim.name}</span>
         </RailHeader>
+        <PrimitiveActions
+          serverName={serverName}
+          server={server}
+          prim={prim}
+          onSaved={onSaved}
+          onRemoved={() => {
+            onSaved();
+            gotoOverview();
+          }}
+        />
         <div>
           <PrimitiveForm
             key={prim.name}
@@ -1630,6 +1643,81 @@ function RediscoverButton({ serverName, onDone }: { serverName: string; onDone: 
   );
 }
 
+/** Disable/enable (any mode) and Remove (authored primitives only - a proxied
+ * server's tools come from upstream and rediscovery would bring them back). */
+function PrimitiveActions({
+  serverName,
+  server,
+  prim,
+  onSaved,
+  onRemoved,
+}: {
+  serverName: string;
+  server: Server;
+  prim: Primitive;
+  onSaved: () => void;
+  onRemoved: () => void;
+}) {
+  const [busy, setBusy] = useState<"" | "toggle" | "remove">("");
+  const [err, setErr] = useState<string | null>(null);
+  const canRemove = server.mode === "structured" && !prim.discovered;
+
+  async function run(action: "toggle" | "remove") {
+    if (
+      action === "remove" &&
+      !confirm(`Remove ${prim.kind.replace("_", " ")} "${prim.name}" from ${serverName}? Its definition is deleted from the server.`)
+    ) {
+      return;
+    }
+    setBusy(action);
+    setErr(null);
+    try {
+      if (action === "toggle") {
+        await api.setPrimitiveDisabled(serverName, prim.name, !prim.disabled);
+        onSaved();
+      } else {
+        await api.deletePrimitive(serverName, prim.name);
+        onRemoved();
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : `Failed to ${action === "toggle" ? "update" : "remove"} primitive`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div className="mb-4 max-w-3xl space-y-2">
+      {prim.disabled && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-950 dark:text-amber-100">
+          <strong>Disabled.</strong> Hidden from clients, and calls are rejected, once the server is redeployed.
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!prim.archived && (
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run("toggle")}>
+            {busy === "toggle" ? (
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+            ) : prim.disabled ? (
+              <Eye className="mr-1 h-3 w-3" />
+            ) : (
+              <EyeOff className="mr-1 h-3 w-3" />
+            )}
+            {prim.disabled ? "Enable" : "Disable"}
+          </Button>
+        )}
+        {canRemove && (
+          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => run("remove")}>
+            {busy === "remove" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
+            Remove
+          </Button>
+        )}
+      </div>
+      {err && <p className="text-[11px] text-destructive">{err}</p>}
+    </div>
+  );
+}
+
 /** Removes every archived (vanished-upstream) primitive from the server.
  * Rendered only when at least one archived primitive is present. */
 function ClearArchivedButton({
@@ -1792,12 +1880,15 @@ function LeftNav({ server, selection, onSelect, onMutated }: LeftNavProps) {
             <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${kindDotColor[p.kind]}`} />
             <span
               title={p.name}
-              className={`min-w-0 flex-1 truncate font-mono text-xs ${p.archived ? "text-muted-foreground line-through" : ""}`}
+              className={`min-w-0 flex-1 truncate font-mono text-xs ${p.archived ? "text-muted-foreground line-through" : p.disabled ? "text-muted-foreground" : ""}`}
             >
               {p.name}
             </span>
             {p.archived && (
               <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">(archived)</span>
+            )}
+            {p.disabled && !p.archived && (
+              <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">(disabled)</span>
             )}
           </NavItem>
         ))}
@@ -2087,6 +2178,7 @@ export function ServerEdit({ serverName }: ServerEditProps) {
             }}
             onDeleted={() => navigate("/servers")}
             gotoPrimitive={(name) => goto(`primitives/${encodeURIComponent(name)}`)}
+            gotoOverview={() => goto("overview")}
           />
         </main>
       </div>

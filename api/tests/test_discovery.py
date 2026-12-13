@@ -119,6 +119,14 @@ def test_reconcile_preserves_scopes_adds_new_archives_removed():
     assert by_name["gone_tool"].get("archived") is True
 
 
+def test_reconcile_keeps_operator_disabled_flag():
+    existing = [{"kind": "tool", "name": "platform_core_search", "discovered": True, "disabled": True}]
+    out = discovery.reconcile(existing, discovery.to_overlay(ELASTIC_TOOLS, [], []))
+    by_name = {p["name"]: p for p in out}
+    assert by_name["platform_core_search"].get("disabled") is True
+    assert "disabled" not in by_name["platform_core_list_indices"]
+
+
 def test_reconcile_leaves_authored_primitives_untouched():
     authored = [{"kind": "tool", "name": "hand_built", "code": "return 1", "scopes": ["x"]}]
     discovered = discovery.to_overlay(ELASTIC_TOOLS, [], [])
