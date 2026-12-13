@@ -191,16 +191,18 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                       {s.status === "unknown" ? "Check Docker" : "Deploy in details"}
                     </span>
                   ) : s.status === "running" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy === s.name}
-                      onClick={() =>
-                        handleAction(s.name, () => api.stopServer(s.name))
-                      }
-                    >
-                      Stop
-                    </Button>
+                    s.can_manage !== false && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy === s.name}
+                        onClick={() =>
+                          handleAction(s.name, () => api.stopServer(s.name))
+                        }
+                      >
+                        Stop
+                      </Button>
+                    )
                   ) : (
                     <Button
                       variant="outline"
@@ -213,16 +215,18 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                       Start
                     </Button>
                   )}
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy === s.name}
-                    onClick={() =>
-                      handleAction(s.name, () => api.deleteServer(s.name))
-                    }
-                  >
-                    Delete
-                  </Button>
+                  {s.can_manage !== false && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy === s.name}
+                      onClick={() =>
+                        handleAction(s.name, () => api.deleteServer(s.name))
+                      }
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </TableCell>
             </TableRow>

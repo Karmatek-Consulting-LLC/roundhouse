@@ -525,6 +525,9 @@ export interface Server {
   global_env?: EnvVar[];
   owner_id: string | null;
   owner_email: string | null;
+  /** Current user may stop/delete (owner, admin of the owner's team, or super-admin).
+   * Only set by list/show; absent on other responses. */
+  can_manage?: boolean;
   created_at: string | null;
   replicas_desired: number;
   replicas_running: number;
@@ -977,6 +980,12 @@ export const api = {
     request<Server>(`/servers/${encodeURIComponent(name)}/update-from-git`, { method: "POST" }),
   deleteServer: (name: string) =>
     request<void>(`/servers/${name}`, { method: "DELETE" }),
+  /** Super-admin only. */
+  transferServerOwner: (name: string, owner_id: string) =>
+    request<Server>(`/servers/${encodeURIComponent(name)}/owner`, {
+      method: "PUT",
+      body: JSON.stringify({ owner_id }),
+    }),
 
   updateDescription: (serverName: string, description: string) =>
     request<Server>(`/servers/${serverName}/description`, {
