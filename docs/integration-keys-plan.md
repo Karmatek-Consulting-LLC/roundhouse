@@ -1,6 +1,6 @@
 # Integration keys: system-level catalog and linking for external platforms
 
-**Status:** draft for review. Nothing is implemented yet.
+**Status:** decisions recorded in §10 (2026-12-13). E1 implemented in #62; E2/E3 wait on Q1.
 **Motivating request (Valkyrie, James Kemp):**
 
 > "Valkyrie has a system level integration with roundhouse using apikeys that allows us to see
@@ -219,13 +219,13 @@ One Alembic migration. There are no changes to existing tables beyond the nullab
 E1 is useful on its own: Valkyrie can list and link servers immediately. E2 or E3 decides how
 credentials are obtained, depending on whether `oauth-as-rc` merges first.
 
-## 10. Open questions
+## 10. Open questions and decisions
 
-| # | Question | Recommendation |
+| # | Question | Decision (2026-12-13) |
 |---|---|---|
-| Q1 | What is the status of `oauth-as-rc`? Is it planned to merge, and on which environments? This decides whether E2 (static tokens) is worth building | Ask Marty Sloan. If it merges soon, skip E2 and do E3 |
-| Q2 | Should the catalog include servers that aren't running (stopped / never deployed)? | Include stopped servers with `status`; exclude never-deployed ones |
-| Q3 | For fallback tokens: mark them pending until a human redeploys, or auto-redeploy? | Mark pending; no automatic restarts by external systems |
-| Q4 | Default key expiry? | 90 days, with a no-expiry option an admin must choose explicitly |
-| Q5 | Should team admins (not only super-admins) be able to create integrations scoped to their own team's servers? | Not in E1. Super-admin only, revisit later |
-| Q6 | Expose primitive input schemas in the catalog (needed if the integration wants to show tool arguments)? | Yes for tools/prompts, since parameters are already non-secret metadata |
+| Q1 | What is the status of `oauth-as-rc`? Is it planned to merge, and on which environments? This decides whether E2 (static tokens) is worth building | **Unknown.** Build E1 now; choose E2 vs E3 once known |
+| Q2 | Should the catalog include servers that aren't running (stopped / never deployed)? | **Yes:** include stopped servers with `status`, exclude never-deployed ones |
+| Q3 | For fallback tokens: mark them pending until a human redeploys, or auto-redeploy? | **Wait** for a human redeploy; no automatic restarts by external systems |
+| Q4 | Default key expiry? | **90 days**, with an explicit never-expires option |
+| Q5 | Should team admins (not only super-admins) be able to create integrations scoped to their own team's servers? | **Super-admins only** |
+| Q6 | Expose primitive input schemas in the catalog (needed if the integration wants to show tool arguments)? | **Yes**, include tool (and prompt) parameters |
