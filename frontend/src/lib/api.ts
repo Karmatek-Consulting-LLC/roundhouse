@@ -580,6 +580,42 @@ export interface AuthUser {
   auth_source?: "local" | "entra";
 }
 
+export type IntegrationServerScope = "none" | "all" | "teams" | "servers";
+
+export interface IntegrationKey {
+  id: number;
+  name: string;
+  display_prefix: string;
+  status: "active" | "expired" | "revoked";
+  created_at: string | null;
+  expires_at: string | null;
+  last_used_at: string | null;
+  last_used_ip: string | null;
+  revoked_at: string | null;
+}
+
+export interface Integration {
+  id: number;
+  name: string;
+  description: string;
+  abilities: string[];
+  server_scope: IntegrationServerScope;
+  /** Team ids (scope "teams") or server names (scope "servers"). */
+  server_scope_ids: string[];
+  disabled: boolean;
+  created_at: string | null;
+  keys: IntegrationKey[];
+}
+
+export interface IntegrationInput {
+  name: string;
+  description: string;
+  abilities: string[];
+  server_scope: IntegrationServerScope;
+  server_scope_ids: string[];
+  disabled: boolean;
+}
+
 export interface RoleMapping {
   id: number;
   entra_app_role: string;
@@ -1311,6 +1347,23 @@ export const api = {
   // Image vulnerability summaries (from the registry's scanner, e.g. Harbor/Trivy)
   getVulnerabilities: () =>
     request<VulnerabilityResponse>("/vulnerabilities"),
+
+  // Integrations (superadmin only)
+  listIntegrations: () => request<Integration[]>("/settings/integrations"),
+  createIntegration: (body: IntegrationInput) =>
+    request<Integration>("/settings/integrations", { method: "POST", body: JSON.stringify(body) }),
+  updateIntegration: (id: number, body: IntegrationInput) =>
+    request<Integration>(`/settings/integrations/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteIntegration: (id: number) =>
+    request<void>(`/settings/integrations/${id}`, { method: "DELETE" }),
+  /** expires_in_days: null = never expires. The returned `key` is shown once. */
+  createIntegrationKey: (id: number, body: { name: string; expires_in_days: number | null }) =>
+    request<IntegrationKey & { key: string }>(`/settings/integrations/${id}/keys`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  revokeIntegrationKey: (id: number, keyId: number) =>
+    request<void>(`/settings/integrations/${id}/keys/${keyId}`, { method: "DELETE" }),
 
   // Teams
   listTeams: () => request<Team[]>("/teams"),

@@ -32,6 +32,7 @@ CONTEXT_SCAN = "scan"        # registry vulnerability scanner lookups
 CONTEXT_BACKUP = "backup"    # backup export / restore
 CONTEXT_ADMIN = "admin"      # users / teams / role mappings / platform settings
 CONTEXT_SYSTEM = "system"    # startup, background loops, unhandled errors
+CONTEXT_INTEGRATION = "integration"  # external systems using integration keys (catalog reads, key auth)
 
 ALL_CONTEXTS = (
     CONTEXT_AUTH,
@@ -40,6 +41,7 @@ ALL_CONTEXTS = (
     CONTEXT_BACKUP,
     CONTEXT_ADMIN,
     CONTEXT_SYSTEM,
+    CONTEXT_INTEGRATION,
 )
 
 OUTCOME_SUCCESS = "success"

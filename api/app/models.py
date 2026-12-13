@@ -409,3 +409,55 @@ class ServerAsset(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+
+
+class Integration(Base):
+    """An external system (e.g. an agent platform) that reads this instance's
+    MCP server catalog through /api/integrations/v1 with an integration key.
+    Not a user: it can only reach the integrations router, never the rest of
+    the API. See docs/integration-keys-plan.md."""
+
+    __tablename__ = "integrations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    abilities: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    # Which servers the integration may see: none | all | teams | servers.
+    server_scope: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
+    # Team ids (scope=teams) or server names (scope=servers).
+    server_scope_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_by: Mapped[str | None] = mapped_column(PgUUID(as_uuid=False), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    keys: Mapped[list["IntegrationKey"]] = relationship(
+        back_populates="integration", cascade="all, delete-orphan"
+    )
+
+
+class IntegrationKey(Base):
+    """Credential for an Integration. Only the SHA-256 of the secret is stored;
+    the plaintext `rhik_<id>_<secret>` is shown once at creation."""
+
+    __tablename__ = "integration_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    integration_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("integrations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    display_prefix: Mapped[str] = mapped_column(String(32), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(PgUUID(as_uuid=False), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    integration: Mapped[Integration] = relationship(back_populates="keys")
