@@ -62,7 +62,8 @@ def current_integration_key(
     last = svc.as_utc(key.last_used_at)
     if last is None or now - last > _LAST_USED_WRITE_INTERVAL:
         key.last_used_at = now
-        key.last_used_ip = (request.client.host if request.client else None)
+        # Behind Traefik the socket peer is the proxy; record the forwarded client.
+        key.last_used_ip = logbook.client_ip(request)
     return key
 
 

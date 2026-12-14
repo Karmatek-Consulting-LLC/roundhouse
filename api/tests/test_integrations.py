@@ -235,6 +235,17 @@ def test_catalog_contents_and_no_secrets(db, world):
     assert integ.keys[0].last_used_at is not None
 
 
+def test_last_used_ip_is_the_forwarded_client_not_the_proxy(db, world):
+    integ = _integration(db, world, server_scope="all")
+    key = _key(db, world, integ)["key"]
+    r = _client(db).get(
+        "/api/integrations/v1/servers",
+        headers={"Authorization": f"Bearer {key}", "X-Forwarded-For": "203.0.113.7, 10.0.0.2"},
+    )
+    assert r.status_code == 200
+    assert integ.keys[0].last_used_ip == "203.0.113.7"
+
+
 def test_catalog_single_server_and_allowlist_404(db, world):
     integ = _integration(db, world, server_scope="servers", server_scope_ids=["alpha"])
     key = _key(db, world, integ)["key"]
