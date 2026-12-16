@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type Asset, type AssetListResponse, type PlacementConstraint, type Primitive, type Server, type UsageSnapshot } from "@/lib/api";
+import { api, type Asset, type AssetListResponse, type AuthUser, type PlacementConstraint, type Primitive, type Server, type UsageSnapshot } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { PlacementSelector } from "@/components/placement-selector";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
@@ -823,6 +824,8 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
         </div>
       )}
 
+      <OwnerTransfer serverName={serverName} server={server} onSaved={onSaved} />
+
       <div className="border-t pt-4 flex flex-wrap items-center gap-2">
         <Label className="text-sm font-medium mr-2">Server actions</Label>
         <Button
@@ -834,15 +837,17 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
           {lifecycle === "start" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Play className="mr-1 h-3 w-3" />}
           Start
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!!lifecycle || server.status !== "running"}
-          onClick={() => lifecycleAction("stop")}
-        >
-          {lifecycle === "stop" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Pause className="mr-1 h-3 w-3" />}
-          Stop
-        </Button>
+        {server.can_manage !== false && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!lifecycle || server.status !== "running"}
+            onClick={() => lifecycleAction("stop")}
+          >
+            {lifecycle === "stop" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Pause className="mr-1 h-3 w-3" />}
+            Stop
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -873,18 +878,92 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
           <Download className="mr-1 h-3 w-3" />
           Export spec
         </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={!!lifecycle}
-          onClick={() => lifecycleAction("delete")}
-        >
-          {lifecycle === "delete" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
-          Delete server
-        </Button>
+        {server.can_manage !== false && (
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={!!lifecycle}
+            onClick={() => lifecycleAction("delete")}
+          >
+            {lifecycle === "delete" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
+            Delete server
+          </Button>
+        )}
       </div>
+      {server.can_manage === false && (
+        <p className="-mt-4 text-xs text-muted-foreground">
+          Only the owner ({server.owner_email ?? "unknown"}), a team admin, or a super-admin can stop or delete this server.
+        </p>
+      )}
 
       <SaveBar dirty={dirty} saving={saving} onSave={save} onReset={reset} error={error} />
+    </div>
+  );
+}
+
+/** Super-admin only: reassign the server to another user. Renders nothing for
+ * everyone else. */
+function OwnerTransfer({ serverName, server, onSaved }: { serverName: string; server: Server; onSaved: () => void }) {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [target, setTarget] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    api.listUsers().then(setUsers).catch(() => setUsers([]));
+  }, [isSuperAdmin]);
+
+  if (!isSuperAdmin) return null;
+
+  async function transfer() {
+    const to = users.find((u) => u.id === target);
+    if (!to || !confirm(`Transfer "${serverName}" to ${to.email}? Team access will follow the new owner's teams.`)) {
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.transferServerOwner(serverName, target);
+      setTarget("");
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Transfer failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-2 max-w-md">
+      <Label>Owner</Label>
+      <p className="text-xs text-muted-foreground">
+        Currently <span className="font-mono">{server.owner_email ?? "unassigned"}</span>. Super-admins can
+        transfer ownership; teammates of the new owner get access, teammates of the old owner lose it.
+      </p>
+      <div className="flex items-center gap-2">
+        <Select value={target} onValueChange={setTarget}>
+          <SelectTrigger className="flex-1">
+            <SelectValue placeholder="Choose new owner…" />
+          </SelectTrigger>
+          <SelectContent>
+            {users
+              .filter((u) => u.id !== server.owner_id)
+              .map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.email}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" disabled={!target || busy} onClick={transfer}>
+          {busy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Transfer
+        </Button>
+      </div>
+      {err && <p className="text-[11px] text-destructive">{err}</p>}
     </div>
   );
 }

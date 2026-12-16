@@ -200,16 +200,18 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                       {s.status === "unknown" ? "Check Docker" : "Deploy in details"}
                     </span>
                   ) : s.status === "running" ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy?.name === s.name}
-                      onClick={() =>
-                        handleAction(s.name, "stop", () => api.stopServer(s.name))
-                      }
-                    >
-                      Stop
-                    </Button>
+                    s.can_manage !== false && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy?.name === s.name}
+                        onClick={() =>
+                          handleAction(s.name, "stop", () => api.stopServer(s.name))
+                        }
+                      >
+                        Stop
+                      </Button>
+                    )
                   ) : (
                     <Button
                       variant="outline"
@@ -244,19 +246,21 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                       Redeploy
                     </Button>
                   )}
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy?.name === s.name}
-                    onClick={() => {
-                      if (!confirm(`Delete server "${s.name}"? This removes the container/service and the stored spec.`)) {
-                        return;
-                      }
-                      handleAction(s.name, "delete", () => api.deleteServer(s.name));
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  {s.can_manage !== false && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy?.name === s.name}
+                      onClick={() => {
+                        if (!confirm(`Delete server "${s.name}"? This removes the container/service and the stored spec.`)) {
+                          return;
+                        }
+                        handleAction(s.name, "delete", () => api.deleteServer(s.name));
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </TableCell>
             </TableRow>

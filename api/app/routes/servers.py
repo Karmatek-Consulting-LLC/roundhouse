@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import time
+import uuid
 from typing import Any, Literal
 
 import httpx
@@ -47,6 +48,15 @@ _APT_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9+._:=~-]*$")
 def _assert_access(db: Session, user: User, name: str) -> None:
     if not permissions.can_access(db, user, name):
         raise HTTPException(status_code=403, detail="Access denied")
+
+
+def _assert_manage(db: Session, user: User, name: str) -> None:
+    _assert_access(db, user, name)
+    if not permissions.can_manage(db, user, name):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the server's owner, a team admin, or a super-admin can stop or delete it.",
+        )
 
 
 def _log_deploy_failure(user: User | None, event_type: str, server: str, error: Exception) -> None:
@@ -296,11 +306,15 @@ def index(user: User = Depends(current_user), db: Session = Depends(get_db)):
     # Probe /healthz concurrently for servers the orchestrator reports as up, so
     # "running" reflects real FastMCP readiness rather than just task state.
     probes = _probe_healthz_many([n for n in names if snaps[n].get("status") == "running"])
+    can_manage = permissions.manage_checker(db, user)
     return [
-        _to_response(
-            db, snaps[name], specs[name],
-            health_override=_effective_health(snaps[name], probes.get(name)),
-        )
+        {
+            **_to_response(
+                db, snaps[name], specs[name],
+                health_override=_effective_health(snaps[name], probes.get(name)),
+            ),
+            "can_manage": can_manage(name),
+        }
         for name in names
     ]
 
@@ -358,7 +372,10 @@ def show(name: str, user: User = Depends(current_user), db: Session = Depends(ge
     snap = _docker_snapshot(name)
     spec = get_server_service().store.load(name)
     probe = _probe_healthz(name) if snap.get("status") == "running" else None
-    return _to_response(db, snap, spec, health_override=_effective_health(snap, probe))
+    return {
+        **_to_response(db, snap, spec, health_override=_effective_health(snap, probe)),
+        "can_manage": permissions.can_manage(db, user, name),
+    }
 
 
 @router.get("/{name}/logs", response_class=Response)
@@ -735,7 +752,7 @@ def start(name: str, user: User = Depends(current_user), db: Session = Depends(g
 
 @router.post("/{name}/stop")
 def stop(name: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    _assert_access(db, user, name)
+    _assert_manage(db, user, name)
     docker = get_docker()
     if not docker.get_server(name):
         raise HTTPException(
@@ -1187,7 +1204,7 @@ def _now_iso() -> str:
 
 @router.delete("/{name}", status_code=status.HTTP_204_NO_CONTENT)
 def destroy(name: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    _assert_access(db, user, name)
+    _assert_manage(db, user, name)
     service = get_server_service()
     docker = get_docker()
     removed = False
@@ -1202,6 +1219,46 @@ def destroy(name: str, user: User = Depends(current_user), db: Session = Depends
     service.store.delete(name)
     db.query(ServerOwner).filter(ServerOwner.server_name == name).delete()
     audit_record(db, user, "server.delete", "server", name)
+
+
+class OwnerIn(BaseModel):
+    owner_id: str
+
+
+@router.put("/{name}/owner")
+def transfer_owner(
+    name: str,
+    payload: OwnerIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Super-admin only: hand a server to another user. Team access follows the
+    new owner's teams, as it would for a server they had created."""
+    if not user.is_superadmin():
+        raise HTTPException(status_code=403, detail="Only a super-admin can transfer server ownership.")
+    row = db.query(ServerOwner).filter(ServerOwner.server_name == name).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Server '{name}' not found")
+    try:
+        new_owner_id = str(uuid.UUID(payload.owner_id))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail="owner_id must be a user id") from e
+    new_owner = db.get(User, new_owner_id)
+    if new_owner is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    previous = row.owner
+    if str(row.owner_id) != new_owner_id:
+        row.owner_id = new_owner_id
+        db.flush()
+        db.expire(row)
+        audit_record(db, user, "server.transfer_owner", "server", name, {
+            "from": previous.email if previous else None,
+            "to": new_owner.email,
+        })
+    return {
+        **_to_response(db, _docker_snapshot(name), get_server_service().store.load(name)),
+        "can_manage": True,
+    }
 
 
 # ---- Spec mutations ----
