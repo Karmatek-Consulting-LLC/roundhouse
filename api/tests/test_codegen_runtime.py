@@ -70,6 +70,25 @@ def test_structured_default_allow_enforcement():
     assert allows("tool", "scoped") is True
 
 
+def test_disabled_primitives_blocked_in_generated_proxy():
+    spec = ServerSpec(
+        name="r",
+        mode="remote",
+        remote_url="https://x/mcp",
+        primitives=[
+            {"kind": "tool", "name": "off", "discovered": True, "disabled": True},
+            {"kind": "tool", "name": "on", "discovered": True},
+            {"kind": "resource_template", "name": "u", "uri_template": "users://{id}/profile",
+             "discovered": True, "disabled": True},
+        ],
+    )
+    disabled = _exec(codegen.generate_proxy_py(spec, format_output=False))["_mw_disabled"]
+    assert disabled("tool", "off") is True
+    assert disabled("tool", "on") is False
+    assert disabled("resource", "users://42/profile") is True
+    assert disabled("resource", "users://42/settings") is False
+
+
 def test_auth_disabled_is_open():
     spec = ServerSpec(
         name="s",

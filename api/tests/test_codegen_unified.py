@@ -71,6 +71,46 @@ def test_resource_scopes_still_use_require_scopes_decorator():
     assert "'required_scopes': ['es:read']" not in src
 
 
+# ---- Disabled (hidden) primitives ----
+
+def test_structured_disabled_primitive_is_not_generated():
+    spec = ServerSpec(
+        name="s",
+        primitives=[
+            {"kind": "tool", "name": "kept_tool", "code": "return 1"},
+            {"kind": "tool", "name": "hidden_tool", "code": "return 2", "disabled": True,
+             "middleware": {"rate_limit_rpm": 5}},
+        ],
+    )
+    src = codegen.generate_server_py(spec, format_output=False)
+    assert _compiles(src)
+    assert "def kept_tool(" in src
+    assert "def hidden_tool(" not in src
+    assert "'hidden_tool': {" not in src  # no middleware entry either
+    assert "_MW_DISABLED = {'tool': ['hidden_tool']" in src
+
+
+def test_proxy_disabled_primitives_reach_middleware():
+    spec = ServerSpec(
+        name="elastic",
+        mode="remote",
+        remote_url="https://x/mcp",
+        primitives=[
+            {"kind": "tool", "name": "t_on", "discovered": True},
+            {"kind": "tool", "name": "t_off", "discovered": True, "disabled": True},
+            {"kind": "resource", "name": "r", "uri": "x://r", "discovered": True, "disabled": True},
+            {"kind": "resource_template", "name": "rt", "uri_template": "x://{id}",
+             "discovered": True, "disabled": True},
+        ],
+    )
+    src = codegen.generate_proxy_py(spec, format_output=False)
+    assert _compiles(src)
+    assert ("_MW_DISABLED = {'tool': ['t_off'], 'prompt': [], 'resource': ['x://r'], "
+            "'resource_template': ['x://{id}']}") in src
+    assert "async def on_list_resources(" in src
+    assert "async def on_list_resource_templates(" in src
+
+
 # ---- Remote proxy ----
 
 def _remote_spec():

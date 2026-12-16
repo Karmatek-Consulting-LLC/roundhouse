@@ -33,6 +33,8 @@ export interface ToolPrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface ResourcePrimitive {
@@ -49,6 +51,8 @@ export interface ResourcePrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface ResourceTemplatePrimitive {
@@ -65,6 +69,8 @@ export interface ResourceTemplatePrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface PromptPrimitive {
@@ -80,6 +86,8 @@ export interface PromptPrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export type Primitive =
@@ -525,6 +533,9 @@ export interface Server {
   global_env?: EnvVar[];
   owner_id: string | null;
   owner_email: string | null;
+  /** Current user may stop/delete (owner, admin of the owner's team, or super-admin).
+   * Only set by list/show; absent on other responses. */
+  can_manage?: boolean;
   created_at: string | null;
   replicas_desired: number;
   replicas_running: number;
@@ -981,6 +992,12 @@ export const api = {
     request<Server>(`/servers/${encodeURIComponent(name)}/update-from-git`, { method: "POST" }),
   deleteServer: (name: string) =>
     request<void>(`/servers/${name}`, { method: "DELETE" }),
+  /** Super-admin only. */
+  transferServerOwner: (name: string, owner_id: string) =>
+    request<Server>(`/servers/${encodeURIComponent(name)}/owner`, {
+      method: "PUT",
+      body: JSON.stringify({ owner_id }),
+    }),
 
   updateDescription: (serverName: string, description: string) =>
     request<Server>(`/servers/${serverName}/description`, {
@@ -1030,6 +1047,11 @@ export const api = {
     request<Server>(`/servers/${serverName}/primitives/${primName}`, {
       method: "DELETE",
     }),
+  setPrimitiveDisabled: (serverName: string, primName: string, disabled: boolean) =>
+    request<Server>(
+      `/servers/${encodeURIComponent(serverName)}/primitives/${encodeURIComponent(primName)}/disabled`,
+      { method: "PUT", body: JSON.stringify({ disabled }) },
+    ),
   /** Permanently remove all archived (vanished-upstream) primitives from a
    * server. Allowed on proxied servers; archived entries are already excluded
    * from the live toolset, so this only clears the management view. */

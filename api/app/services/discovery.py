@@ -129,7 +129,7 @@ def reconcile(existing: list[dict], discovered: list[dict]) -> list[dict]:
     """Fold a fresh discovery into a spec's primitives:
 
     - authored (non-`discovered`) primitives pass through untouched,
-    - operator-assigned `scopes`/`middleware` survive across rediscovery,
+    - operator-assigned `scopes`/`middleware`/`disabled` survive across rediscovery,
     - newly-discovered primitives are added (empty scopes),
     - previously-discovered primitives missing upstream are marked
       `archived: True` rather than deleted, so a removed tool stays visible
@@ -152,6 +152,8 @@ def reconcile(existing: list[dict], discovered: list[dict]) -> list[dict]:
                 merged["scopes"] = prev["scopes"]
             if isinstance(prev.get("middleware"), dict):
                 merged["middleware"] = prev["middleware"]
+            if prev.get("disabled"):
+                merged["disabled"] = True
             out.append(merged)
         else:
             out.append(d)
