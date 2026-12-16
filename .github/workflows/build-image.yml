@@ -65,6 +65,14 @@ jobs:
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          # GitHub's shared runners get rate-limited (429) by Docker Hub. Pull
+          # BuildKit and the base images through Google's public Hub mirror;
+          # BuildKit falls back to Docker Hub for anything the mirror lacks.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build & push
         uses: docker/build-push-action@v7
