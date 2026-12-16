@@ -394,6 +394,41 @@ detail payload.
 
 ![Audit log](screenshots/dark/53-audit.png)
 
+### Integrations
+
+Integrations let another system — an agent platform, a portal, a CMDB —
+list this instance's MCP servers itself instead of having people copy URLs
+across. Super-admins manage them under **Platform Settings → Integrations**:
+
+1. **Add integration**, name it, and choose **server access**. New
+   integrations see *no servers* until you pick *all servers*, servers
+   owned by selected teams, or specific servers.
+2. Open **Keys** and create a key. It defaults to a 90-day expiry
+   (*never expires* is available but discouraged). The key is shown
+   **once** — copy it into the other system. To rotate, create a new key,
+   switch the system over, then revoke the old one.
+
+The system then calls the read-only catalog with the key:
+
+```bash
+curl -H "Authorization: Bearer rhik_…" https://mcp.example.com/api/integrations/v1/servers
+curl -H "Authorization: Bearer rhik_…" https://mcp.example.com/api/integrations/v1/servers/<name>
+```
+
+Each entry carries the server's name, description, MCP URL, status, owning
+teams, enabled tools/resources/prompts (with tool parameters and required
+scopes), the server's scopes, and whether callers need a token. It never
+includes environment variables, secrets, source code, assets, tokens or
+owner emails. Servers that were never deployed are left out; servers
+outside the integration's access return `404`. Responses carry an `ETag`
+so pollers can send `If-None-Match` and get a cheap `304`.
+
+Integration keys work **only** on `/api/integrations/v1` — they can't
+manage servers, users or settings. Every catalog read is recorded in the
+**Integrations** log context with the key and caller IP, and each key
+shows when and from where it was last used. Disabling the integration or
+revoking a key takes effect immediately.
+
 ---
 
 ## Configuration reference

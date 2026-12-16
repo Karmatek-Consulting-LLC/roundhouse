@@ -182,6 +182,8 @@ from app.routes import auth as auth_route  # noqa: E402
 from app.routes import backup as backup_route  # noqa: E402
 from app.routes import dashboard as dashboard_route  # noqa: E402
 from app.routes import ingest as ingest_route  # noqa: E402
+from app.routes import integrations as integrations_route  # noqa: E402
+from app.routes import integrations_admin as integrations_admin_route  # noqa: E402
 from app.routes import invoke as invoke_route  # noqa: E402
 from app.routes import logs as logs_route  # noqa: E402
 from app.routes import observability as observability_route  # noqa: E402
@@ -214,6 +216,8 @@ app.include_router(server_tokens_route.router)
 app.include_router(invoke_route.router)
 app.include_router(pypi_route.router)
 app.include_router(settings_route.router)
+app.include_router(integrations_admin_route.router)
+app.include_router(integrations_route.router)
 app.include_router(backup_route.router)
 app.include_router(vulnerabilities_route.router)
 

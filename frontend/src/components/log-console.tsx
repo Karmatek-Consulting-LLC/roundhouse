@@ -44,6 +44,7 @@ const CONTEXTS = [
   { value: "backup", label: "Backup & restore" },
   { value: "admin", label: "Administration" },
   { value: "system", label: "System" },
+  { value: "integration", label: "Integrations" },
 ] as const;
 
 const OUTCOMES = [
