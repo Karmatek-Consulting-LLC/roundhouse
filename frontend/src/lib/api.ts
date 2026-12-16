@@ -33,6 +33,8 @@ export interface ToolPrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface ResourcePrimitive {
@@ -49,6 +51,8 @@ export interface ResourcePrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface ResourceTemplatePrimitive {
@@ -65,6 +69,8 @@ export interface ResourceTemplatePrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export interface PromptPrimitive {
@@ -80,6 +86,8 @@ export interface PromptPrimitive {
   discovered?: boolean;
   /** Previously discovered but no longer present upstream (kept, not deleted). */
   archived?: boolean;
+  /** Operator-hidden: not listed to clients and calls are rejected (after redeploy). */
+  disabled?: boolean;
 }
 
 export type Primitive =
@@ -1026,6 +1034,11 @@ export const api = {
     request<Server>(`/servers/${serverName}/primitives/${primName}`, {
       method: "DELETE",
     }),
+  setPrimitiveDisabled: (serverName: string, primName: string, disabled: boolean) =>
+    request<Server>(
+      `/servers/${encodeURIComponent(serverName)}/primitives/${encodeURIComponent(primName)}/disabled`,
+      { method: "PUT", body: JSON.stringify({ disabled }) },
+    ),
   /** Permanently remove all archived (vanished-upstream) primitives from a
    * server. Allowed on proxied servers; archived entries are already excluded
    * from the live toolset, so this only clears the management view. */

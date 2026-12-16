@@ -21,7 +21,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { VulnBadge, useVulnerabilities } from "@/components/vuln-badge";
 import { TurntableEmpty } from "@/components/turntable-empty";
 import { CopyButton } from "@/components/copy-button";
-import { Search, X } from "lucide-react";
+import { Loader2, Rocket, Search, X } from "lucide-react";
 
 interface ServerTableProps {
   servers: Server[];
@@ -32,7 +32,8 @@ interface ServerTableProps {
 const ALL_OWNERS = "__all__";
 
 export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) {
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ name: string; action: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [owner, setOwner] = useState<string>(ALL_OWNERS);
   // Image vulnerability summaries from the registry scanner (Harbor). Null
@@ -57,11 +58,14 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
     });
   }, [servers, query, owner]);
 
-  async function handleAction(name: string, action: () => Promise<unknown>) {
-    setBusy(name);
+  async function handleAction(name: string, action: string, run: () => Promise<unknown>) {
+    setBusy({ name, action });
+    setError(null);
     try {
-      await action();
+      await run();
       onRefresh();
+    } catch (e) {
+      setError(`${name}: ${e instanceof Error ? e.message : `${action} failed`}`);
     } finally {
       setBusy(null);
     }
@@ -121,6 +125,11 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
           {servers.length === 1 ? "" : "s"}
         </span>
       </div>
+      {error && (
+        <div className="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      )}
       <div className="w-full min-w-0 rounded-lg border">
         <Table>
         <TableHeader>
@@ -195,9 +204,9 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={busy === s.name}
+                        disabled={busy?.name === s.name}
                         onClick={() =>
-                          handleAction(s.name, () => api.stopServer(s.name))
+                          handleAction(s.name, "stop", () => api.stopServer(s.name))
                         }
                       >
                         Stop
@@ -207,22 +216,47 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={busy === s.name}
+                      disabled={busy?.name === s.name}
                       onClick={() =>
-                        handleAction(s.name, () => api.startServer(s.name))
+                        handleAction(s.name, "start", () => api.startServer(s.name))
                       }
                     >
                       Start
+                    </Button>
+                  )}
+                  {s.status !== "not_deployed" && s.status !== "unknown" && (
+                    <Button
+                      variant={s.redeploy_required_at ? "default" : "outline"}
+                      size="sm"
+                      disabled={busy?.name === s.name}
+                      title={
+                        s.redeploy_required_at
+                          ? "Changes pending - redeploy to apply them"
+                          : "Rebuild and redeploy from the saved spec"
+                      }
+                      onClick={() =>
+                        handleAction(s.name, "redeploy", () => api.redeployServer(s.name))
+                      }
+                    >
+                      {busy?.name === s.name && busy.action === "redeploy" ? (
+                        <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                      ) : (
+                        <Rocket className="mr-1 h-3 w-3" />
+                      )}
+                      Redeploy
                     </Button>
                   )}
                   {s.can_manage !== false && (
                     <Button
                       variant="destructive"
                       size="sm"
-                      disabled={busy === s.name}
-                      onClick={() =>
-                        handleAction(s.name, () => api.deleteServer(s.name))
-                      }
+                      disabled={busy?.name === s.name}
+                      onClick={() => {
+                        if (!confirm(`Delete server "${s.name}"? This removes the container/service and the stored spec.`)) {
+                          return;
+                        }
+                        handleAction(s.name, "delete", () => api.deleteServer(s.name));
+                      }}
                     >
                       Delete
                     </Button>

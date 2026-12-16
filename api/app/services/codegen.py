@@ -213,7 +213,7 @@ def _merge_middleware_config(spec: ServerSpec) -> dict[str, dict]:
     out: dict[str, dict] = {"_default": base}
     for p in spec.primitives:
         name = p.get("name")
-        if not isinstance(name, str) or not name or p.get("archived"):
+        if not isinstance(name, str) or not name or p.get("archived") or p.get("disabled"):
             continue
         entry: dict = {}
         cfg = p.get("middleware")
@@ -228,6 +228,37 @@ def _merge_middleware_config(spec: ServerSpec) -> dict[str, dict]:
         if entry:
             out[name] = entry
     return out
+
+
+def _disabled_primitives(spec: ServerSpec) -> dict[str, list[str]]:
+    """Operator-disabled primitives by kind, keyed the way the middleware sees
+    them: tools/prompts by name, resources by URI, templates by URI template."""
+    out: dict[str, list[str]] = {"tool": [], "prompt": [], "resource": [], "resource_template": []}
+    field_for = {"tool": "name", "prompt": "name", "resource": "uri", "resource_template": "uri_template"}
+    for p in spec.primitives:
+        kind = p.get("kind")
+        if not p.get("disabled") or kind not in field_for:
+            continue
+        key = p.get(field_for[kind])
+        if isinstance(key, str) and key and key not in out[kind]:
+            out[kind].append(key)
+    return out
+
+
+# Raw string: the template->regex helper needs literal backslashes.
+_DISABLED_HELPERS_SRC = r'''
+def _mw_template_matches(template, uri):
+    pattern = _re.sub(r'\\\{[^}]*\\\}', '.+', _re.escape(template))
+    return _re.fullmatch(pattern, uri) is not None
+
+
+def _mw_disabled(kind, name):
+    if kind == "resource":
+        if name in _MW_DISABLED["resource"]:
+            return True
+        return any(_mw_template_matches(t, name) for t in _MW_DISABLED["resource_template"])
+    return name in _MW_DISABLED.get(kind, ())
+'''
 
 
 _MIDDLEWARE_CLASS_SRC = '''
@@ -310,16 +341,25 @@ class _PlatformMiddleware(_Middleware):
     async def on_list_tools(self, context, call_next):
         # Visibility parity with require_scopes: hide tools the caller can't call
         # (FastMCP's decorator-based list filtering is gone for tools now).
-        tools = await call_next(context)
+        tools = [t for t in await call_next(context) if not _mw_disabled("tool", getattr(t, "name", ""))]
         if not _MW_AUTH_ENABLED:
             return tools
         return [t for t in tools if _mw_scope_allows("tool", getattr(t, "name", ""))]
 
     async def on_list_prompts(self, context, call_next):
-        prompts = await call_next(context)
+        prompts = [p for p in await call_next(context) if not _mw_disabled("prompt", getattr(p, "name", ""))]
         if not _MW_AUTH_ENABLED:
             return prompts
         return [p for p in prompts if _mw_scope_allows("prompt", getattr(p, "name", ""))]
+
+    async def on_list_resources(self, context, call_next):
+        return [r for r in await call_next(context) if not _mw_disabled("resource", str(getattr(r, "uri", "")))]
+
+    async def on_list_resource_templates(self, context, call_next):
+        return [
+            t for t in await call_next(context)
+            if getattr(t, "uri_template", "") not in _MW_DISABLED["resource_template"]
+        ]
 
     async def _invoke(self, kind, name, arguments, context, call_next):
         cfg = _mw_config_for(name)
@@ -338,6 +378,8 @@ class _PlatformMiddleware(_Middleware):
             except Exception:
                 pass
         try:
+            if _mw_disabled(kind, name):
+                raise _ToolError(f"{name!r} is disabled on this server")
             if not _mw_scope_allows(kind, name):
                 raise _ToolError(f"Not authorized: caller is missing a required scope for {name!r}")
             max_args = cfg.get("max_argument_bytes")
@@ -596,6 +638,7 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "import json as _json",
         "import logging as _logging",
         "import os as _os",
+        "import re as _re",
         "import time as _time",
         "from fastmcp.exceptions import ToolError as _ToolError",
         "from fastmcp.server.middleware import Middleware as _Middleware",
@@ -665,6 +708,9 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "    if required:",
         "        return set(required).issubset(set(_mw_client_scopes() or []))",
         "    return not _MW_DENY_UNLISTED",
+        "",
+        "_MW_DISABLED = " + repr(_disabled_primitives(spec)),
+        _DISABLED_HELPERS_SRC,
         _INGEST_MODULE_SRC,
         _METRICS_MODULE_SRC,
         _MIDDLEWARE_CLASS_SRC,
@@ -679,11 +725,12 @@ def generate_server_py(spec: ServerSpec, *, format_output: bool = True) -> str:
     from app.services.metrics_auth import metrics_token_for
 
     auth_enabled = bool(spec.tokens)
+    enabled = [p for p in spec.primitives if not p.get("disabled")]
     # require_scopes is now only emitted for resource/resource_template decorators;
     # tool/prompt scopes are enforced in _PlatformMiddleware.
-    any_scoped = auth_enabled and _any_decorated_scope(spec.primitives)
+    any_scoped = auth_enabled and _any_decorated_scope(enabled)
 
-    primitives_code = "\n".join(_gen_primitive(p, auth_enabled) for p in spec.primitives).strip()
+    primitives_code = "\n".join(_gen_primitive(p, auth_enabled) for p in enabled).strip()
 
     import_lines: list[str] = [
         "from fastmcp import FastMCP",
