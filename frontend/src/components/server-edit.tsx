@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type Asset, type AssetListResponse, type PlacementConstraint, type Primitive, type Server, type UsageSnapshot } from "@/lib/api";
+import { api, type Asset, type AssetListResponse, type AuthUser, type PlacementConstraint, type Primitive, type Server, type UsageSnapshot } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { PlacementSelector } from "@/components/placement-selector";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status-badge";
@@ -34,6 +35,8 @@ import {
   Boxes,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FileCode,
   FileText,
   Files,
@@ -128,9 +131,10 @@ interface RightRailProps {
   /** Called after the server is deleted - parent should navigate home. */
   onDeleted: () => void;
   gotoPrimitive: (name: string) => void;
+  gotoOverview: () => void;
 }
 
-function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrimitive }: RightRailProps) {
+function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrimitive, gotoOverview }: RightRailProps) {
   if (selection.kind === "overview") {
     return (
       <OverviewRail
@@ -182,6 +186,16 @@ function RightRail({ serverName, server, selection, onSaved, onDeleted, gotoPrim
         <RailHeader>
           Editing: <span className="font-mono">{prim.name}</span>
         </RailHeader>
+        <PrimitiveActions
+          serverName={serverName}
+          server={server}
+          prim={prim}
+          onSaved={onSaved}
+          onRemoved={() => {
+            onSaved();
+            gotoOverview();
+          }}
+        />
         <div>
           <PrimitiveForm
             key={prim.name}
@@ -565,6 +579,11 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
   const [memoryLimit, setMemoryLimit] = useState<string>(server.memory_limit_mb != null ? String(server.memory_limit_mb) : "");
   const [savedCpuLimit, setSavedCpuLimit] = useState<string>(cpuLimit);
   const [savedMemoryLimit, setSavedMemoryLimit] = useState<string>(memoryLimit);
+  // Same convention: empty string = unlimited.
+  const [rateLimit, setRateLimit] = useState<string>(server.rate_limit_rpm != null ? String(server.rate_limit_rpm) : "");
+  const [maxConcurrent, setMaxConcurrent] = useState<string>(server.max_concurrent != null ? String(server.max_concurrent) : "");
+  const [savedRateLimit, setSavedRateLimit] = useState<string>(rateLimit);
+  const [savedMaxConcurrent, setSavedMaxConcurrent] = useState<string>(maxConcurrent);
   const [placement, setPlacement] = useState<PlacementConstraint[]>(server.placement_constraints ?? []);
   const [savedPlacement, setSavedPlacement] = useState<PlacementConstraint[]>(server.placement_constraints ?? []);
   const [replicaLimits, setReplicaLimits] = useState<{
@@ -585,8 +604,9 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
   const descDirty = description !== savedDescription;
   const replicasDirty = replicas !== savedReplicas;
   const resourcesDirty = cpuLimit !== savedCpuLimit || memoryLimit !== savedMemoryLimit;
+  const limitsDirty = rateLimit !== savedRateLimit || maxConcurrent !== savedMaxConcurrent;
   const placementDirty = placementKey(placement) !== placementKey(savedPlacement);
-  const dirty = descDirty || replicasDirty || resourcesDirty || placementDirty;
+  const dirty = descDirty || replicasDirty || resourcesDirty || limitsDirty || placementDirty;
 
   async function save() {
     setError(null);
@@ -604,11 +624,21 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
         }));
       }
       if (placementDirty) tasks.push(api.updateServerPlacement(serverName, placement));
+      if (limitsDirty) {
+        const rpm = parseInt(rateLimit, 10);
+        const conc = parseInt(maxConcurrent, 10);
+        tasks.push(api.updateServerCallLimits(serverName, {
+          rate_limit_rpm: !Number.isNaN(rpm) && rpm > 0 ? rpm : null,
+          max_concurrent: !Number.isNaN(conc) && conc > 0 ? conc : null,
+        }));
+      }
       await Promise.all(tasks);
       setSavedDescription(description);
       setSavedReplicas(replicas);
       setSavedCpuLimit(cpuLimit);
       setSavedMemoryLimit(memoryLimit);
+      setSavedRateLimit(rateLimit);
+      setSavedMaxConcurrent(maxConcurrent);
       setSavedPlacement(placement);
       onSaved();
     } catch (e) {
@@ -623,6 +653,8 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
     setReplicas(savedReplicas);
     setCpuLimit(savedCpuLimit);
     setMemoryLimit(savedMemoryLimit);
+    setRateLimit(savedRateLimit);
+    setMaxConcurrent(savedMaxConcurrent);
     setPlacement(savedPlacement);
     setError(null);
   }
@@ -769,6 +801,54 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
         </div>
       </div>
 
+      <div className="grid gap-2">
+        <Label>Call limits</Label>
+        <p className="text-xs text-muted-foreground">
+          One budget shared by <strong>every tool, resource and prompt</strong> on this server, across all
+          callers. Blank = unlimited. Per-tool limits still apply on top. Enforced per replica, so with{" "}
+          {server.replicas_desired ?? 1} replica{(server.replicas_desired ?? 1) === 1 ? "" : "s"} the effective
+          ceiling is {(server.replicas_desired ?? 1) === 1 ? "the value shown" : `${server.replicas_desired}× the value shown`}.
+          Changes take effect on the next <strong>Redeploy</strong>.
+        </p>
+        <div className="grid grid-cols-2 gap-3 max-w-md">
+          <div className="grid gap-1">
+            <Label className="text-xs text-muted-foreground">Calls per minute</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="Unlimited"
+              value={rateLimit}
+              onChange={(e) => setRateLimit(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label className="text-xs text-muted-foreground">Max concurrent calls</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="Unlimited"
+              value={maxConcurrent}
+              onChange={(e) => setMaxConcurrent(e.target.value)}
+            />
+          </div>
+        </div>
+        {(rateLimit !== "" || maxConcurrent !== "") && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="w-fit text-muted-foreground"
+            onClick={() => {
+              setRateLimit("");
+              setMaxConcurrent("");
+            }}
+          >
+            Remove limits (unlimited)
+          </Button>
+        )}
+      </div>
+
       <PlacementSelector selected={placement} onChange={setPlacement} disabled={saving} />
 
       {(server.placement ?? []).length > 0 && (
@@ -810,6 +890,8 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
         </div>
       )}
 
+      <OwnerTransfer serverName={serverName} server={server} onSaved={onSaved} />
+
       <div className="border-t pt-4 flex flex-wrap items-center gap-2">
         <Label className="text-sm font-medium mr-2">Server actions</Label>
         <Button
@@ -821,15 +903,17 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
           {lifecycle === "start" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Play className="mr-1 h-3 w-3" />}
           Start
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!!lifecycle || server.status !== "running"}
-          onClick={() => lifecycleAction("stop")}
-        >
-          {lifecycle === "stop" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Pause className="mr-1 h-3 w-3" />}
-          Stop
-        </Button>
+        {server.can_manage !== false && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!lifecycle || server.status !== "running"}
+            onClick={() => lifecycleAction("stop")}
+          >
+            {lifecycle === "stop" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Pause className="mr-1 h-3 w-3" />}
+            Stop
+          </Button>
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -860,18 +944,92 @@ function OverviewRail({ serverName, server, onSaved, onDeleted }: OverviewRailPr
           <Download className="mr-1 h-3 w-3" />
           Export spec
         </Button>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={!!lifecycle}
-          onClick={() => lifecycleAction("delete")}
-        >
-          {lifecycle === "delete" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
-          Delete server
-        </Button>
+        {server.can_manage !== false && (
+          <Button
+            size="sm"
+            variant="destructive"
+            disabled={!!lifecycle}
+            onClick={() => lifecycleAction("delete")}
+          >
+            {lifecycle === "delete" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
+            Delete server
+          </Button>
+        )}
       </div>
+      {server.can_manage === false && (
+        <p className="-mt-4 text-xs text-muted-foreground">
+          Only the owner ({server.owner_email ?? "unknown"}), a team admin, or a super-admin can stop or delete this server.
+        </p>
+      )}
 
       <SaveBar dirty={dirty} saving={saving} onSave={save} onReset={reset} error={error} />
+    </div>
+  );
+}
+
+/** Super-admin only: reassign the server to another user. Renders nothing for
+ * everyone else. */
+function OwnerTransfer({ serverName, server, onSaved }: { serverName: string; server: Server; onSaved: () => void }) {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "superadmin";
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [target, setTarget] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    api.listUsers().then(setUsers).catch(() => setUsers([]));
+  }, [isSuperAdmin]);
+
+  if (!isSuperAdmin) return null;
+
+  async function transfer() {
+    const to = users.find((u) => u.id === target);
+    if (!to || !confirm(`Transfer "${serverName}" to ${to.email}? Team access will follow the new owner's teams.`)) {
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.transferServerOwner(serverName, target);
+      setTarget("");
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Transfer failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-2 max-w-md">
+      <Label>Owner</Label>
+      <p className="text-xs text-muted-foreground">
+        Currently <span className="font-mono">{server.owner_email ?? "unassigned"}</span>. Super-admins can
+        transfer ownership; teammates of the new owner get access, teammates of the old owner lose it.
+      </p>
+      <div className="flex items-center gap-2">
+        <Select value={target} onValueChange={setTarget}>
+          <SelectTrigger className="flex-1">
+            <SelectValue placeholder="Choose new owner…" />
+          </SelectTrigger>
+          <SelectContent>
+            {users
+              .filter((u) => u.id !== server.owner_id)
+              .map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.email}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" disabled={!target || busy} onClick={transfer}>
+          {busy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          Transfer
+        </Button>
+      </div>
+      {err && <p className="text-[11px] text-destructive">{err}</p>}
     </div>
   );
 }
@@ -1630,6 +1788,81 @@ function RediscoverButton({ serverName, onDone }: { serverName: string; onDone: 
   );
 }
 
+/** Disable/enable (any mode) and Remove (authored primitives only - a proxied
+ * server's tools come from upstream and rediscovery would bring them back). */
+function PrimitiveActions({
+  serverName,
+  server,
+  prim,
+  onSaved,
+  onRemoved,
+}: {
+  serverName: string;
+  server: Server;
+  prim: Primitive;
+  onSaved: () => void;
+  onRemoved: () => void;
+}) {
+  const [busy, setBusy] = useState<"" | "toggle" | "remove">("");
+  const [err, setErr] = useState<string | null>(null);
+  const canRemove = server.mode === "structured" && !prim.discovered;
+
+  async function run(action: "toggle" | "remove") {
+    if (
+      action === "remove" &&
+      !confirm(`Remove ${prim.kind.replace("_", " ")} "${prim.name}" from ${serverName}? Its definition is deleted from the server.`)
+    ) {
+      return;
+    }
+    setBusy(action);
+    setErr(null);
+    try {
+      if (action === "toggle") {
+        await api.setPrimitiveDisabled(serverName, prim.name, !prim.disabled);
+        onSaved();
+      } else {
+        await api.deletePrimitive(serverName, prim.name);
+        onRemoved();
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : `Failed to ${action === "toggle" ? "update" : "remove"} primitive`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div className="mb-4 max-w-3xl space-y-2">
+      {prim.disabled && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs text-amber-950 dark:text-amber-100">
+          <strong>Disabled.</strong> Hidden from clients, and calls are rejected, once the server is redeployed.
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!prim.archived && (
+          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => run("toggle")}>
+            {busy === "toggle" ? (
+              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+            ) : prim.disabled ? (
+              <Eye className="mr-1 h-3 w-3" />
+            ) : (
+              <EyeOff className="mr-1 h-3 w-3" />
+            )}
+            {prim.disabled ? "Enable" : "Disable"}
+          </Button>
+        )}
+        {canRemove && (
+          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => run("remove")}>
+            {busy === "remove" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Trash2 className="mr-1 h-3 w-3" />}
+            Remove
+          </Button>
+        )}
+      </div>
+      {err && <p className="text-[11px] text-destructive">{err}</p>}
+    </div>
+  );
+}
+
 /** Removes every archived (vanished-upstream) primitive from the server.
  * Rendered only when at least one archived primitive is present. */
 function ClearArchivedButton({
@@ -1792,12 +2025,15 @@ function LeftNav({ server, selection, onSelect, onMutated }: LeftNavProps) {
             <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${kindDotColor[p.kind]}`} />
             <span
               title={p.name}
-              className={`min-w-0 flex-1 truncate font-mono text-xs ${p.archived ? "text-muted-foreground line-through" : ""}`}
+              className={`min-w-0 flex-1 truncate font-mono text-xs ${p.archived ? "text-muted-foreground line-through" : p.disabled ? "text-muted-foreground" : ""}`}
             >
               {p.name}
             </span>
             {p.archived && (
               <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">(archived)</span>
+            )}
+            {p.disabled && !p.archived && (
+              <span className="ml-1 shrink-0 text-[10px] text-muted-foreground">(disabled)</span>
             )}
           </NavItem>
         ))}
@@ -2087,6 +2323,7 @@ export function ServerEdit({ serverName }: ServerEditProps) {
             }}
             onDeleted={() => navigate("/servers")}
             gotoPrimitive={(name) => goto(`primitives/${encodeURIComponent(name)}`)}
+            gotoOverview={() => goto("overview")}
           />
         </main>
       </div>

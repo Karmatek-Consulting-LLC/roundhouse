@@ -213,7 +213,7 @@ def _merge_middleware_config(spec: ServerSpec) -> dict[str, dict]:
     out: dict[str, dict] = {"_default": base}
     for p in spec.primitives:
         name = p.get("name")
-        if not isinstance(name, str) or not name or p.get("archived"):
+        if not isinstance(name, str) or not name or p.get("archived") or p.get("disabled"):
             continue
         entry: dict = {}
         cfg = p.get("middleware")
@@ -230,6 +230,37 @@ def _merge_middleware_config(spec: ServerSpec) -> dict[str, dict]:
     return out
 
 
+def _disabled_primitives(spec: ServerSpec) -> dict[str, list[str]]:
+    """Operator-disabled primitives by kind, keyed the way the middleware sees
+    them: tools/prompts by name, resources by URI, templates by URI template."""
+    out: dict[str, list[str]] = {"tool": [], "prompt": [], "resource": [], "resource_template": []}
+    field_for = {"tool": "name", "prompt": "name", "resource": "uri", "resource_template": "uri_template"}
+    for p in spec.primitives:
+        kind = p.get("kind")
+        if not p.get("disabled") or kind not in field_for:
+            continue
+        key = p.get(field_for[kind])
+        if isinstance(key, str) and key and key not in out[kind]:
+            out[kind].append(key)
+    return out
+
+
+# Raw string: the template->regex helper needs literal backslashes.
+_DISABLED_HELPERS_SRC = r'''
+def _mw_template_matches(template, uri):
+    pattern = _re.sub(r'\\\{[^}]*\\\}', '.+', _re.escape(template))
+    return _re.fullmatch(pattern, uri) is not None
+
+
+def _mw_disabled(kind, name):
+    if kind == "resource":
+        if name in _MW_DISABLED["resource"]:
+            return True
+        return any(_mw_template_matches(t, name) for t in _MW_DISABLED["resource_template"])
+    return name in _MW_DISABLED.get(kind, ())
+'''
+
+
 _MIDDLEWARE_CLASS_SRC = '''
 # In-process rate-limit + concurrency state. Keyed on (kind:name, client_id).
 # Buckets: [tokens_available, last_refill_perf_counter]
@@ -239,6 +270,9 @@ _CONCURRENCY_GATES: dict = {}
 _MW_LOCK = _asyncio.Lock()
 # Sentinel: distinguishes "no limit configured" (None) from "capacity exceeded".
 _GATE_DENIED = object()
+# Server-wide budget key: shared by every primitive and caller (cannot collide
+# with per-primitive keys, which are ("<kind>:<name>", client_id)).
+_SERVER_GATE_KEY = ("__server__", "")
 
 
 async def _rate_allow(key, rpm):
@@ -310,16 +344,25 @@ class _PlatformMiddleware(_Middleware):
     async def on_list_tools(self, context, call_next):
         # Visibility parity with require_scopes: hide tools the caller can't call
         # (FastMCP's decorator-based list filtering is gone for tools now).
-        tools = await call_next(context)
+        tools = [t for t in await call_next(context) if not _mw_disabled("tool", getattr(t, "name", ""))]
         if not _MW_AUTH_ENABLED:
             return tools
         return [t for t in tools if _mw_scope_allows("tool", getattr(t, "name", ""))]
 
     async def on_list_prompts(self, context, call_next):
-        prompts = await call_next(context)
+        prompts = [p for p in await call_next(context) if not _mw_disabled("prompt", getattr(p, "name", ""))]
         if not _MW_AUTH_ENABLED:
             return prompts
         return [p for p in prompts if _mw_scope_allows("prompt", getattr(p, "name", ""))]
+
+    async def on_list_resources(self, context, call_next):
+        return [r for r in await call_next(context) if not _mw_disabled("resource", str(getattr(r, "uri", "")))]
+
+    async def on_list_resource_templates(self, context, call_next):
+        return [
+            t for t in await call_next(context)
+            if getattr(t, "uri_template", "") not in _MW_DISABLED["resource_template"]
+        ]
 
     async def _invoke(self, kind, name, arguments, context, call_next):
         cfg = _mw_config_for(name)
@@ -328,6 +371,7 @@ class _PlatformMiddleware(_Middleware):
         started = _time.perf_counter()
         err_type: str | None = None
         gate_info = None
+        server_gate_info = None
         if _PLATFORM_LOG.isEnabledFor(_logging.DEBUG):
             try:
                 _PLATFORM_LOG.debug(_json.dumps(
@@ -338,6 +382,8 @@ class _PlatformMiddleware(_Middleware):
             except Exception:
                 pass
         try:
+            if _mw_disabled(kind, name):
+                raise _ToolError(f"{name!r} is disabled on this server")
             if not _mw_scope_allows(kind, name):
                 raise _ToolError(f"Not authorized: caller is missing a required scope for {name!r}")
             max_args = cfg.get("max_argument_bytes")
@@ -351,6 +397,13 @@ class _PlatformMiddleware(_Middleware):
             rpm = cfg.get("rate_limit_rpm")
             if not await _rate_allow(gate_key, rpm):
                 raise _ToolError(f"Rate limit exceeded for {name!r} ({rpm} rpm)")
+            server_rpm = _SERVER_LIMITS.get("rate_limit_rpm")
+            if not await _rate_allow(_SERVER_GATE_KEY, server_rpm):
+                raise _ToolError(f"Server rate limit exceeded ({server_rpm} calls/min)")
+            server_admit = await _acquire_gate(_SERVER_GATE_KEY, _SERVER_LIMITS.get("max_concurrent"))
+            if server_admit is _GATE_DENIED:
+                raise _ToolError("Server concurrency cap reached")
+            server_gate_info = server_admit
             admit = await _acquire_gate(gate_key, cfg.get("max_concurrent"))
             if admit is _GATE_DENIED:
                 raise _ToolError(f"Concurrency cap reached for {name!r}")
@@ -361,6 +414,7 @@ class _PlatformMiddleware(_Middleware):
             raise
         finally:
             await _release_gate(gate_info)
+            await _release_gate(server_gate_info)
             duration_ms = round((_time.perf_counter() - started) * 1000, 2)
             _metrics_record(kind, name, client_id, duration_ms, err_type)
             # Fire-and-forget push to the platform Observe console (metadata only).
@@ -596,6 +650,7 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "import json as _json",
         "import logging as _logging",
         "import os as _os",
+        "import re as _re",
         "import time as _time",
         "from fastmcp.exceptions import ToolError as _ToolError",
         "from fastmcp.server.middleware import Middleware as _Middleware",
@@ -647,6 +702,7 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "",
         "_MW_AUTH_ENABLED = " + repr(auth_enabled),
         "_MW_DENY_UNLISTED = " + repr(deny_unlisted),
+        "_SERVER_LIMITS = " + repr({"rate_limit_rpm": spec.rate_limit_rpm, "max_concurrent": spec.max_concurrent}),
         "",
         "def _mw_client_scopes():",
         "    try:",
@@ -665,6 +721,9 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "    if required:",
         "        return set(required).issubset(set(_mw_client_scopes() or []))",
         "    return not _MW_DENY_UNLISTED",
+        "",
+        "_MW_DISABLED = " + repr(_disabled_primitives(spec)),
+        _DISABLED_HELPERS_SRC,
         _INGEST_MODULE_SRC,
         _METRICS_MODULE_SRC,
         _MIDDLEWARE_CLASS_SRC,
@@ -679,11 +738,12 @@ def generate_server_py(spec: ServerSpec, *, format_output: bool = True) -> str:
     from app.services.metrics_auth import metrics_token_for
 
     auth_enabled = bool(spec.tokens)
+    enabled = [p for p in spec.primitives if not p.get("disabled")]
     # require_scopes is now only emitted for resource/resource_template decorators;
     # tool/prompt scopes are enforced in _PlatformMiddleware.
-    any_scoped = auth_enabled and _any_decorated_scope(spec.primitives)
+    any_scoped = auth_enabled and _any_decorated_scope(enabled)
 
-    primitives_code = "\n".join(_gen_primitive(p, auth_enabled) for p in spec.primitives).strip()
+    primitives_code = "\n".join(_gen_primitive(p, auth_enabled) for p in enabled).strip()
 
     import_lines: list[str] = [
         "from fastmcp import FastMCP",
