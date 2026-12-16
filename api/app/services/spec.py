@@ -148,6 +148,10 @@ class ServerSpec:
     # None = no cap (Docker default). cpu_limit is whole CPUs (0.5 = half).
     cpu_limit: float | None = None
     memory_limit_mb: int | None = None
+    # Shared call budget across ALL primitives and callers of this server,
+    # enforced per replica by the generated middleware. None = unlimited.
+    rate_limit_rpm: int | None = None
+    max_concurrent: int | None = None
     # Swarm node-label placement selectors chosen at deploy time. Each entry is
     # {"key","value"}, translated to a `node.labels.<key>==<value>` service
     # constraint (all ANDed). Empty = schedule anywhere. Ignored off Swarm.
@@ -240,6 +244,8 @@ class ServerSpec:
             middleware_defaults=mw_defaults,
             cpu_limit=_opt_float(data.get("cpu_limit")),
             memory_limit_mb=_opt_int(data.get("memory_limit_mb")),
+            rate_limit_rpm=_opt_int(data.get("rate_limit_rpm")),
+            max_concurrent=_opt_int(data.get("max_concurrent")),
             placement_constraints=_placement_constraints_list(data.get("placement_constraints", [])),
             git_url=data.get("git_url") if isinstance(data.get("git_url"), str) else None,
             git_ref=data.get("git_ref") if isinstance(data.get("git_ref"), str) else None,
@@ -266,6 +272,8 @@ class ServerSpec:
             "middleware_defaults": self.middleware_defaults,
             "cpu_limit": self.cpu_limit,
             "memory_limit_mb": self.memory_limit_mb,
+            "rate_limit_rpm": self.rate_limit_rpm,
+            "max_concurrent": self.max_concurrent,
             "placement_constraints": self.placement_constraints,
             "git_url": self.git_url,
             "git_ref": self.git_ref,

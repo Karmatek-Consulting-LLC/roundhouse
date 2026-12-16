@@ -550,6 +550,10 @@ export interface Server {
   cpu_limit?: number | null;
   /** Docker --memory in MB. null = no cap. */
   memory_limit_mb?: number | null;
+  /** Server-wide calls/minute shared by every primitive and caller (per replica). null = unlimited. */
+  rate_limit_rpm?: number | null;
+  /** Server-wide in-flight call cap (per replica). null = unlimited. */
+  max_concurrent?: number | null;
   /** Set when the server was imported via "Deploy from Git"; enables "Update from Git". */
   git_url?: string | null;
   git_ref?: string | null;
@@ -1005,6 +1009,15 @@ export const api = {
     body: { cpu_limit: number | null; memory_limit_mb: number | null },
   ) =>
     request<Server>(`/servers/${serverName}/resources`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  /** Server-wide call budget shared by all primitives and callers; null = unlimited. */
+  updateServerCallLimits: (
+    serverName: string,
+    body: { rate_limit_rpm: number | null; max_concurrent: number | null },
+  ) =>
+    request<Server>(`/servers/${encodeURIComponent(serverName)}/limits`, {
       method: "PUT",
       body: JSON.stringify(body),
     }),

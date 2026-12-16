@@ -270,6 +270,9 @@ _CONCURRENCY_GATES: dict = {}
 _MW_LOCK = _asyncio.Lock()
 # Sentinel: distinguishes "no limit configured" (None) from "capacity exceeded".
 _GATE_DENIED = object()
+# Server-wide budget key: shared by every primitive and caller (cannot collide
+# with per-primitive keys, which are ("<kind>:<name>", client_id)).
+_SERVER_GATE_KEY = ("__server__", "")
 
 
 async def _rate_allow(key, rpm):
@@ -368,6 +371,7 @@ class _PlatformMiddleware(_Middleware):
         started = _time.perf_counter()
         err_type: str | None = None
         gate_info = None
+        server_gate_info = None
         if _PLATFORM_LOG.isEnabledFor(_logging.DEBUG):
             try:
                 _PLATFORM_LOG.debug(_json.dumps(
@@ -393,6 +397,13 @@ class _PlatformMiddleware(_Middleware):
             rpm = cfg.get("rate_limit_rpm")
             if not await _rate_allow(gate_key, rpm):
                 raise _ToolError(f"Rate limit exceeded for {name!r} ({rpm} rpm)")
+            server_rpm = _SERVER_LIMITS.get("rate_limit_rpm")
+            if not await _rate_allow(_SERVER_GATE_KEY, server_rpm):
+                raise _ToolError(f"Server rate limit exceeded ({server_rpm} calls/min)")
+            server_admit = await _acquire_gate(_SERVER_GATE_KEY, _SERVER_LIMITS.get("max_concurrent"))
+            if server_admit is _GATE_DENIED:
+                raise _ToolError("Server concurrency cap reached")
+            server_gate_info = server_admit
             admit = await _acquire_gate(gate_key, cfg.get("max_concurrent"))
             if admit is _GATE_DENIED:
                 raise _ToolError(f"Concurrency cap reached for {name!r}")
@@ -403,6 +414,7 @@ class _PlatformMiddleware(_Middleware):
             raise
         finally:
             await _release_gate(gate_info)
+            await _release_gate(server_gate_info)
             duration_ms = round((_time.perf_counter() - started) * 1000, 2)
             _metrics_record(kind, name, client_id, duration_ms, err_type)
             # Fire-and-forget push to the platform Observe console (metadata only).
@@ -690,6 +702,7 @@ def _gen_middleware(spec: ServerSpec, metrics_token: str) -> tuple[list[str], st
         "",
         "_MW_AUTH_ENABLED = " + repr(auth_enabled),
         "_MW_DENY_UNLISTED = " + repr(deny_unlisted),
+        "_SERVER_LIMITS = " + repr({"rate_limit_rpm": spec.rate_limit_rpm, "max_concurrent": spec.max_concurrent}),
         "",
         "def _mw_client_scopes():",
         "    try:",
