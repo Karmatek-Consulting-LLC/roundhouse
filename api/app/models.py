@@ -359,6 +359,20 @@ class RequestEvent(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="ok")  # ok | error
 
 
+class ServerUsageTotal(Base):
+    """Lifetime call counters per server, bumped on every ingest batch.
+    request_events is pruned on a retention window; these rows are not, so the
+    servers list can show total calls and last call even for idle servers."""
+
+    __tablename__ = "server_usage_totals"
+
+    server_name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    total_calls: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    total_errors: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    first_call_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_call_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Server(Base):
     """Authoritative per-server definition. Replaces the old per-node
     `server.json` on the `server-data` Swarm volume so platform-api can scale
