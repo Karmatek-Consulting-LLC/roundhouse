@@ -15,11 +15,11 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import insert
+from sqlalchemy import case, insert
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import RequestEvent
+from app.models import RequestEvent, ServerUsageTotal
 from app.services.metrics_auth import metrics_token_for
 
 router = APIRouter(prefix="/api/ingest", tags=["ingest"])
@@ -79,4 +79,46 @@ def ingest_events(
 
     # Single multi-row INSERT (Core), committed by get_db on return.
     db.execute(insert(RequestEvent), rows)
+    bump_usage_totals(
+        db,
+        rows[0]["server_name"],
+        calls=len(rows),
+        errors=sum(1 for r in rows if r["status"] == "error"),
+        first=min(r["ts"] for r in rows),
+        last=max(r["ts"] for r in rows),
+    )
     return {"accepted": len(rows)}
+
+
+def bump_usage_totals(
+    db: Session, server: str, *, calls: int, errors: int, first: datetime, last: datetime
+) -> None:
+    """Atomically add one batch to the server's lifetime totals (upsert), so
+    concurrent batches from several replicas never lose an increment."""
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as upsert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as upsert
+    t = ServerUsageTotal.__table__
+    stmt = upsert(t).values(
+        server_name=server, total_calls=calls, total_errors=errors,
+        first_call_at=first, last_call_at=last,
+    )
+    new = stmt.excluded
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[t.c.server_name],
+        set_={
+            "total_calls": t.c.total_calls + new.total_calls,
+            "total_errors": t.c.total_errors + new.total_errors,
+            "first_call_at": case(
+                (t.c.first_call_at.is_(None) | (new.first_call_at < t.c.first_call_at), new.first_call_at),
+                else_=t.c.first_call_at,
+            ),
+            "last_call_at": case(
+                (t.c.last_call_at.is_(None) | (new.last_call_at > t.c.last_call_at), new.last_call_at),
+                else_=t.c.last_call_at,
+            ),
+        },
+    )
+    db.execute(stmt)

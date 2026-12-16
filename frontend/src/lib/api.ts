@@ -536,6 +536,12 @@ export interface Server {
   /** Current user may stop/delete (owner, admin of the owner's team, or super-admin).
    * Only set by list/show; absent on other responses. */
   can_manage?: boolean;
+  /** Lifetime calls/errors since the server was created (or since usage tracking
+   * started), unaffected by event retention. */
+  total_calls?: number;
+  total_errors?: number;
+  /** ISO timestamp of the most recent call, or null if never called. */
+  last_call_at?: string | null;
   created_at: string | null;
   replicas_desired: number;
   replicas_running: number;

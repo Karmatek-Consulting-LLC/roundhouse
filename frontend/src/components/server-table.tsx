@@ -31,6 +31,15 @@ interface ServerTableProps {
 
 const ALL_OWNERS = "__all__";
 
+function lastCallLabel(iso: string | null | undefined): string {
+  if (!iso) return "Never";
+  const secs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (secs < 60) return "Just now";
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+  return `${Math.floor(secs / 86400)}d ago`;
+}
+
 export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) {
   const [busy, setBusy] = useState<{ name: string; action: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +148,8 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
             <TableHead>Primitives</TableHead>
             <TableHead>Replicas</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead className="text-right">Calls</TableHead>
+            <TableHead>Last call</TableHead>
             {vulns && <TableHead>Vulns</TableHead>}
             <TableHead className="min-w-[14rem]">Endpoint</TableHead>
             <TableHead className="text-right">Actions</TableHead>
@@ -147,7 +158,7 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
         <TableBody>
           {filtered.length === 0 && (
             <TableRow>
-              <TableCell colSpan={vulns ? 8 : 7} className="py-10 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={vulns ? 10 : 9} className="py-10 text-center text-sm text-muted-foreground">
                 No servers match this filter.
               </TableCell>
             </TableRow>
@@ -179,6 +190,18 @@ export function ServerTable({ servers, onRefresh, onSelect }: ServerTableProps) 
               </TableCell>
               <TableCell>
                 <StatusBadge status={s.status} />
+              </TableCell>
+              <TableCell
+                className="text-right text-muted-foreground text-sm tabular-nums"
+                title={s.total_errors ? `${s.total_errors.toLocaleString()} errors` : undefined}
+              >
+                {(s.total_calls ?? 0).toLocaleString()}
+              </TableCell>
+              <TableCell
+                className="text-muted-foreground text-sm whitespace-nowrap"
+                title={s.last_call_at ? new Date(s.last_call_at).toLocaleString() : undefined}
+              >
+                {lastCallLabel(s.last_call_at)}
               </TableCell>
               {vulns && (
                 <TableCell>
