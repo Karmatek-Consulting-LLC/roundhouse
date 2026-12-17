@@ -36,6 +36,7 @@ jobs:
   build-and-push:
     if: github.repository == 'Karmatek-Consulting-LLC/roundhouse'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -65,6 +66,14 @@ jobs:
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          # GitHub's shared runners get rate-limited (429) by Docker Hub. Pull
+          # BuildKit from Google's Hub mirror and the official base images
+          # (python, node) from AWS's public copy of Docker Hub's library.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["public.ecr.aws/docker", "mirror.gcr.io"]
 
       - name: Build & push
         uses: docker/build-push-action@v7
