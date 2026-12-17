@@ -1,5 +1,7 @@
 # ---- Stage 1: Build the React frontend ----
-FROM node:22-alpine AS frontend-build
+# Runs on the build host's own architecture: the output is static JS/CSS, and
+# Node crashes (SIGILL) and hangs under QEMU when emulating arm64.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
 
 # Optional corp CA: drop a PEM at api/docker/corp-ca.crt before building when
 # the build host's egress goes through a TLS-inspecting proxy. The [t] glob

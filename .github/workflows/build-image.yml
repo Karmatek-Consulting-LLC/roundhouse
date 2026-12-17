@@ -36,6 +36,7 @@ jobs:
   build-and-push:
     if: github.repository == 'Karmatek-Consulting-LLC/roundhouse'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5
