@@ -178,13 +178,15 @@ article code {
   background: var(--iron-3); border: 1px solid var(--line-soft);
   padding: 1.5px 6px; border-radius: 4px; overflow-wrap: break-word;
 }
-article ul { margin: 0 0 18px 22px; }
+article ul, article ol { margin: 0 0 18px 22px; }
 article li { margin-bottom: 6px; }
 blockquote {
   border-left: 3px solid var(--copper); background: var(--iron-2);
   padding: 14px 20px; margin: 0 0 22px; border-radius: 0 6px 6px 0;
 }
 blockquote p { margin: 0; color: var(--smoke); font-size: 16.5px; }
+blockquote > :not(:last-child) { margin-bottom: 14px; }
+blockquote > :last-child { margin-bottom: 0; }
 .rule { height: 0; margin: 0; }
 
 /* code blocks */
@@ -351,13 +353,14 @@ footer { margin-top: 40px; }
       <a class="toc-h3" href="#users">Users</a>
       <a class="toc-h3" href="#teams">Teams</a>
       <a class="toc-h3" href="#audit-log">Audit log</a>
+      <a class="toc-h3" href="#integrations">Integrations</a>
       <a class="toc-h2" href="#configuration-reference"><span class="toc-n">08</span>Configuration reference</a>
       <a class="toc-h3" href="#behind-a-corporate-tls-inspecting-proxy">Behind a corporate TLS-inspecting proxy</a>
       <a class="toc-h2" href="#deployment-modes"><span class="toc-n">09</span>Deployment modes</a>
       <a class="toc-h2" href="#extending-the-swarm-stack"><span class="toc-n">10</span>Extending the Swarm stack</a>
       <a class="toc-h3" href="#how-the-merge-behaves">How the merge behaves</a>
       <a class="toc-h3" href="#front-reverse-proxy-network">Front reverse-proxy network</a>
-      <a class="toc-h3" href="#terminating-tls-on-roundhouses-own-ingress">Terminating TLS on Roundhouse itself</a>
+      <a class="toc-h3" href="#terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy">Terminating TLS on Roundhouse's own ingress (no upstream proxy)</a>
       <a class="toc-h3" href="#pinning-a-service-to-a-node">Pinning a service to a node</a>
       <a class="toc-h3" href="#pinning-the-image-version">Pinning the image version</a>
   </aside>
@@ -396,13 +399,14 @@ footer { margin-top: 40px; }
       <a class="toc-h3" href="#users">Users</a>
       <a class="toc-h3" href="#teams">Teams</a>
       <a class="toc-h3" href="#audit-log">Audit log</a>
+      <a class="toc-h3" href="#integrations">Integrations</a>
       <a class="toc-h2" href="#configuration-reference"><span class="toc-n">08</span>Configuration reference</a>
       <a class="toc-h3" href="#behind-a-corporate-tls-inspecting-proxy">Behind a corporate TLS-inspecting proxy</a>
       <a class="toc-h2" href="#deployment-modes"><span class="toc-n">09</span>Deployment modes</a>
       <a class="toc-h2" href="#extending-the-swarm-stack"><span class="toc-n">10</span>Extending the Swarm stack</a>
       <a class="toc-h3" href="#how-the-merge-behaves">How the merge behaves</a>
       <a class="toc-h3" href="#front-reverse-proxy-network">Front reverse-proxy network</a>
-      <a class="toc-h3" href="#terminating-tls-on-roundhouses-own-ingress">Terminating TLS on Roundhouse itself</a>
+      <a class="toc-h3" href="#terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy">Terminating TLS on Roundhouse's own ingress (no upstream proxy)</a>
       <a class="toc-h3" href="#pinning-a-service-to-a-node">Pinning a service to a node</a>
       <a class="toc-h3" href="#pinning-the-image-version">Pinning the image version</a>
       </div>
@@ -448,17 +452,17 @@ docker compose down -v     # wipe everything</code></pre></div>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="dashboard">Dashboard<a class="anchor" href="#dashboard" aria-label="link to section">#</a></h2>
 <p>The dashboard is the home view after sign-in. It surfaces fleet-wide health (running/stopped/errored counts), recent call volume, the busiest servers, and a rolling activity timeline.</p>
-<figure><img src="screenshots/dark/02-dashboard.png?v=c26cb67d" alt="Dashboard" loading="lazy" decoding="async" /><figcaption>fig. 02 — dashboard</figcaption></figure>
+<figure><img src="screenshots/dark/02-dashboard.png?v=c44f5388" alt="Dashboard" loading="lazy" decoding="async" /><figcaption>fig. 02 — dashboard</figcaption></figure>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="servers-list">Servers list<a class="anchor" href="#servers-list" aria-label="link to section">#</a></h2>
 <p>The full inventory of MCP servers you can see. Each row shows the server's deploy mode (structured or code), live status, recent call count, and quick actions.</p>
-<figure><img src="screenshots/dark/03-servers-list.png?v=27fb687c" alt="Servers list" loading="lazy" decoding="async" /><figcaption>fig. 03 — servers list</figcaption></figure>
+<figure><img src="screenshots/dark/03-servers-list.png?v=09cd5a98" alt="Servers list" loading="lazy" decoding="async" /><figcaption>fig. 03 — servers list</figcaption></figure>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="creating-a-server">Creating a server<a class="anchor" href="#creating-a-server" aria-label="link to section">#</a></h2>
 <p>The <strong>Create</strong> button opens a dialog with a tab for each way a server can be authored.</p>
 <h3 id="structured">Structured<a class="anchor" href="#structured" aria-label="link to section">#</a></h3>
 <p>The default: an empty spec-managed server. Primitives, packages, env vars, and middleware are managed through the UI; Roundhouse owns the Dockerfile.</p>
-<figure><img src="screenshots/dark/04-create-structured.png?v=3e01bc17" alt="Create — Structured" loading="lazy" decoding="async" /><figcaption>fig. 04 — create — structured</figcaption></figure>
+<figure><img src="screenshots/dark/04-create-structured.png?v=b3f133cf" alt="Create — Structured" loading="lazy" decoding="async" /><figcaption>fig. 04 — create — structured</figcaption></figure>
 <h3 id="code-first">Code-first<a class="anchor" href="#code-first" aria-label="link to section">#</a></h3>
 <p>You supply a complete <code>server.py</code> (FastMCP). Roundhouse still owns the Dockerfile and platform middleware, but the primitive surface is hidden in favour of a full source editor.</p>
 <figure><img src="screenshots/dark/05-create-code.png?v=5e293db0" alt="Create — Code-first" loading="lazy" decoding="async" /><figcaption>fig. 05 — create — code-first</figcaption></figure>
@@ -467,13 +471,13 @@ docker compose down -v     # wipe everything</code></pre></div>
 <figure><img src="screenshots/dark/06-create-from-git.png?v=78a93323" alt="Create — From Git" loading="lazy" decoding="async" /><figcaption>fig. 06 — create — from git</figcaption></figure>
 <h3 id="import">Import<a class="anchor" href="#import" aria-label="link to section">#</a></h3>
 <p>Upload a <code>.rhserver.zip</code> bundle exported from another Roundhouse instance (the <strong>Export</strong> button in the server editor, or <code>GET /api/servers/{name}/export</code>) to clone a server verbatim — spec, uploaded assets, and git/template build files all transfer. Secret env values and runtime tokens are deliberately not included: re-enter secrets and mint new tokens after import. Legacy flat-JSON exports still import by pasting the JSON, but carry no assets or build files.</p>
-<figure><img src="screenshots/dark/07-create-import.png?v=95fd7512" alt="Create — Import" loading="lazy" decoding="async" /><figcaption>fig. 07 — create — import</figcaption></figure>
+<figure><img src="screenshots/dark/07-create-import.png?v=1e9014eb" alt="Create — Import" loading="lazy" decoding="async" /><figcaption>fig. 07 — create — import</figcaption></figure>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="the-server-editor">The server editor<a class="anchor" href="#the-server-editor" aria-label="link to section">#</a></h2>
 <p>Selecting a server opens the two-pane editor. The left rail is the server's table of contents — primitives, configuration, and operational tabs. The right pane is whichever section you've selected.</p>
 <h3 id="overview">Overview<a class="anchor" href="#overview" aria-label="link to section">#</a></h3>
 <p>The overview is the editor's home base: description, replicas, resource limits, and the lifecycle controls (Start, Stop, Redeploy, Delete, plus <strong>Update from Git</strong> for repos imported via <code>from-git</code>).</p>
-<figure><img src="screenshots/dark/10-editor-overview.png?v=1364184e" alt="Editor — overview" loading="lazy" decoding="async" /><figcaption>fig. 08 — editor — overview</figcaption></figure>
+<figure><img src="screenshots/dark/10-editor-overview.png?v=92a8502f" alt="Editor — overview" loading="lazy" decoding="async" /><figcaption>fig. 08 — editor — overview</figcaption></figure>
 <h3 id="primitives">Primitives<a class="anchor" href="#primitives" aria-label="link to section">#</a></h3>
 <p>Structured servers expose <strong>tools</strong>, <strong>resources</strong>, <strong>resource templates</strong>, and <strong>prompts</strong>. Each primitive is edited in-place: parameters, body, and optional middleware overrides (rate limit, max concurrency).</p>
 <h4 id="tool">Tool<a class="anchor" href="#tool" aria-label="link to section">#</a></h4>
@@ -486,16 +490,16 @@ docker compose down -v     # wipe everything</code></pre></div>
 <figure><img src="screenshots/dark/14-editor-primitive-new.png?v=59121f6b" alt="Editor — new primitive" loading="lazy" decoding="async" /><figcaption>fig. 12 — editor — new primitive</figcaption></figure>
 <h3 id="imports-and-globals">Imports and globals<a class="anchor" href="#imports-and-globals" aria-label="link to section">#</a></h3>
 <p>Any free-form Python imports or module-level globals that should appear in the generated <code>server.py</code>.</p>
-<figure><img src="screenshots/dark/15-editor-imports.png?v=dad74135" alt="Editor — imports" loading="lazy" decoding="async" /><figcaption>fig. 13 — editor — imports</figcaption></figure>
+<figure><img src="screenshots/dark/15-editor-imports.png?v=f1f1bed1" alt="Editor — imports" loading="lazy" decoding="async" /><figcaption>fig. 13 — editor — imports</figcaption></figure>
 <h3 id="pypi-packages">PyPI packages<a class="anchor" href="#pypi-packages" aria-label="link to section">#</a></h3>
 <p>Pip dependencies. They are pinned into the generated Dockerfile and installed at build time.</p>
 <figure><img src="screenshots/dark/16-editor-packages.png?v=8b57411c" alt="Editor — packages (pip)" loading="lazy" decoding="async" /><figcaption>fig. 14 — editor — packages (pip)</figcaption></figure>
 <h3 id="apt-packages">APT packages<a class="anchor" href="#apt-packages" aria-label="link to section">#</a></h3>
-<p>OS-level packages installed via <code>apt-get</code> in the build. Use for native toolchains a Python wheel needs.</p>
-<figure><img src="screenshots/dark/17-editor-apt.png?v=ce70d44d" alt="Editor — apt packages" loading="lazy" decoding="async" /><figcaption>fig. 15 — editor — apt packages</figcaption></figure>
+<p>OS-level packages installed via <code>apt-get</code> (or <code>apk</code> on an Alpine base) in the build. Use for native toolchains a Python wheel needs. The same tab holds the optional per-server <em>base image override</em> — see <a href="#platform-settings">Platform settings</a> below.</p>
+<figure><img src="screenshots/dark/17-editor-apt.png?v=4590aa84" alt="Editor — apt packages" loading="lazy" decoding="async" /><figcaption>fig. 15 — editor — apt packages</figcaption></figure>
 <h3 id="environment-variables">Environment variables<a class="anchor" href="#environment-variables" aria-label="link to section">#</a></h3>
 <p>Per-server env vars (with optional encrypted-at-rest secrets) and global imports. Changes save instantly; the redeploy banner surfaces because the new value only takes effect on the next container restart.</p>
-<figure><img src="screenshots/dark/18-editor-env.png?v=a95c9c8e" alt="Editor — env vars" loading="lazy" decoding="async" /><figcaption>fig. 16 — editor — env vars</figcaption></figure>
+<figure><img src="screenshots/dark/18-editor-env.png?v=1d73e300" alt="Editor — env vars" loading="lazy" decoding="async" /><figcaption>fig. 16 — editor — env vars</figcaption></figure>
 <h3 id="auth-server-tokens">Auth (server tokens)<a class="anchor" href="#auth-server-tokens" aria-label="link to section">#</a></h3>
 <p>Bearer tokens that callers present in the <code>Authorization</code> header. Per-token scopes can lock individual primitives down to specific token holders.</p>
 <figure><img src="screenshots/dark/19-editor-auth.png?v=032b4002" alt="Editor — auth" loading="lazy" decoding="async" /><figcaption>fig. 17 — editor — auth</figcaption></figure>
@@ -504,13 +508,13 @@ docker compose down -v     # wipe everything</code></pre></div>
 <figure><img src="screenshots/dark/20-editor-assets.png?v=5012b8d6" alt="Editor — assets" loading="lazy" decoding="async" /><figcaption>fig. 18 — editor — assets</figcaption></figure>
 <h3 id="usage">Usage<a class="anchor" href="#usage" aria-label="link to section">#</a></h3>
 <p>Per-primitive call counts, p50/p95/p99 latency, error rate, and the busiest client tokens. Sampled in-process by the platform middleware and surfaced without an extra metrics backend — no Prometheus, no Grafana, no add-on agent. Drilling into a server's usage tab is how you find latency regressions or the one tool that's getting hammered.</p>
-<figure><img src="screenshots/dark/21-editor-usage.png?v=771ee65d" alt="Editor — usage (dispatch)" loading="lazy" decoding="async" /><figcaption>fig. 19 — editor — usage (dispatch)</figcaption></figure>
+<figure><img src="screenshots/dark/21-editor-usage.png?v=a9801fa0" alt="Editor — usage (dispatch)" loading="lazy" decoding="async" /><figcaption>fig. 19 — editor — usage (dispatch)</figcaption></figure>
 <p>A busier server (crew-scheduling, which carries the heaviest call volume in the demo fleet) makes the chart variety obvious:</p>
-<figure><img src="screenshots/dark/21a-editor-usage-busy.png?v=4d4311f7" alt="Editor — usage (crew-scheduling)" loading="lazy" decoding="async" /><figcaption>fig. 20 — editor — usage (crew-scheduling)</figcaption></figure>
+<figure><img src="screenshots/dark/21a-editor-usage-busy.png?v=dd69de8d" alt="Editor — usage (crew-scheduling)" loading="lazy" decoding="async" /><figcaption>fig. 20 — editor — usage (crew-scheduling)</figcaption></figure>
 <h3 id="logs">Logs<a class="anchor" href="#logs" aria-label="link to section">#</a></h3>
 <p>Streams stdout/stderr from the server container via Server-Sent Events.</p>
 <p>For spec-based servers, the <strong>Level</strong> dropdown writes the <code>LOG_LEVEL</code> environment variable on the spec; the platform middleware reads it and configures stdlib logging accordingly. At <code>DEBUG</code>, the middleware also emits a start record (with arguments) for every tool/resource/prompt call. Failed calls promote the end-of-call record to <code>WARNING</code>. The dropdown is hidden for code-mode servers, since they own their own logging surface.</p>
-<figure><img src="screenshots/dark/22-editor-logs.png?v=f36b57d4" alt="Editor — logs" loading="lazy" decoding="async" /><figcaption>fig. 21 — editor — logs</figcaption></figure>
+<figure><img src="screenshots/dark/22-editor-logs.png?v=62d98b06" alt="Editor — logs" loading="lazy" decoding="async" /><figcaption>fig. 21 — editor — logs</figcaption></figure>
 <h3 id="source-code-mode">Source (code mode)<a class="anchor" href="#source-code-mode" aria-label="link to section">#</a></h3>
 <p>For servers in <strong>code mode</strong>, the editor replaces the primitive surface with a full <code>server.py</code> editor (CodeMirror, Python syntax highlighting). The platform still controls the Dockerfile.</p>
 <figure><img src="screenshots/dark/30-editor-source.png?v=f8da0f80" alt="Editor — source (code mode)" loading="lazy" decoding="async" /><figcaption>fig. 22 — editor — source (code mode)</figcaption></figure>
@@ -518,35 +522,54 @@ docker compose down -v     # wipe everything</code></pre></div>
 <figure><img src="screenshots/dark/31-editor-source-env.png?v=95862f1d" alt="Editor — code-mode env" loading="lazy" decoding="async" /><figcaption>fig. 23 — editor — code-mode env</figcaption></figure>
 <h3 id="stopped-server">Stopped server<a class="anchor" href="#stopped-server" aria-label="link to section">#</a></h3>
 <p>A stopped server keeps its spec on disk; restarting it reuses the cached image without a rebuild.</p>
-<figure><img src="screenshots/dark/40-editor-stopped.png?v=8d181329" alt="Editor — stopped" loading="lazy" decoding="async" /><figcaption>fig. 24 — editor — stopped</figcaption></figure>
+<figure><img src="screenshots/dark/40-editor-stopped.png?v=da96053b" alt="Editor — stopped" loading="lazy" decoding="async" /><figcaption>fig. 24 — editor — stopped</figcaption></figure>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="platform-administration">Platform administration<a class="anchor" href="#platform-administration" aria-label="link to section">#</a></h2>
 <p>Roundhouse ships with a small set of platform admin views.</p>
 <h3 id="platform-settings">Platform settings<a class="anchor" href="#platform-settings" aria-label="link to section">#</a></h3>
 <p>Host configuration: external hostname, Docker registry credentials, custom CA bundle for outbound TLS, and platform-wide env defaults that get imported into spec-based servers.</p>
-<figure><img src="screenshots/dark/50-settings.png?v=8d5debe5" alt="Platform settings" loading="lazy" decoding="async" /><figcaption>fig. 25 — platform settings</figcaption></figure>
+<p>If your registry is <strong>Harbor</strong>, enable <em>Vulnerability scanning</em> under the registry settings: Roundhouse then reads Harbor's Trivy scan results over its API (with the registry credentials — grant the robot account scan/artifact read permission) and shows a per-server vulnerability badge in the servers list, plus a severity breakdown with a deep link to the report on each server's Overview tab. Pairs well with Harbor's <em>prevent vulnerable images from running</em> policy: the badge tells you why a deploy was blocked before you go digging.</p>
+<p><strong>MCP server base images.</strong> Generated servers build from a multi-stage Dockerfile: a <em>build</em> image (needs pip + apt/apk) compiles dependencies into a virtualenv, and a <em>runtime</em> image runs the server. Both default to <code>python:3.14-slim</code>, which pulls anonymously from Docker Hub — a fresh install builds servers with zero registry setup. Deployments that require a hardened base override both under <em>MCP server base images</em> (or the <code>MCP_SERVER_BUILD_IMAGE</code> / <code>MCP_SERVER_RUNTIME_IMAGE</code> env vars) — e.g. the Docker Hardened Images <code>dhi.io/python:3.14-debian13-dev</code> (build) and <code>dhi.io/python:3.14-debian13</code> (runtime, non-root + distroless); the generated Dockerfile already handles shell-less runtimes. A blank field falls back to the env default. When you pick an Alpine base, codegen switches OS-package installs from <code>apt-get</code> to <code>apk</code>, and the server's <em>OS packages</em> editor tells users which distro's package names to use.</p>
+<p><strong>Per-server base image override.</strong> A single server that needs runtime system libraries the shared base doesn't carry (e.g. a SQL Server ODBC + Kerberos base) can set its own <em>build</em> / <em>runtime</em> images under the server editor's <em>OS packages</em> tab, without changing every other server's image. Precedence is per-server override → platform setting → env default; blank fields fall back to the platform default, and the <em>OS packages</em> hint (apt vs apk) follows the override. <em>Base image registry credentials</em> are only sent to the registries of the platform-wide base images, so an override on a different private registry must be anonymously pullable.</p>
+<p><strong>Base image registry credentials.</strong> When the base images live on a private registry, enter the pull credentials under <em>Base image registry credentials</em>. The password is encrypted at rest (AES envelope keyed off <code>APP_KEY</code>, like the SSO client secret) and delivered to the build daemon as an <code>X-Registry-Config</code> header for the <code>FROM</code> pull.</p>
+<blockquote><p><strong>Docker 29+ / BuildKit.</strong> Docker Engine 29 builds exclusively with BuildKit, which <strong>ignores <code>X-Registry-Config</code></strong> — so on those engines the platform cannot authenticate a private base-image pull over the build API, and <em>Base image registry credentials</em> have no effect. Use a base image that is <strong>anonymously pullable</strong> (public <code>python</code> images work as-is): mirror the hardened base into an anonymous-pull project on your internal registry and point <em>MCP server base images</em> at the mirror. This also removes per-node egress to the public base registry. Example:</p>
+<div class="codeblock"><div class="codebar">bash</div><pre><code>docker pull dhi.io/python:3.14-debian13-dev
+docker tag  dhi.io/python:3.14-debian13-dev  registry.example/mcp_server_base/python:3.14-debian13-dev
+docker push registry.example/mcp_server_base/python:3.14-debian13-dev
+# (repeat for :3.14-debian13, then set both under MCP server base images)</code></pre></div></blockquote>
+<figure><img src="screenshots/dark/50-settings.png?v=e219da9b" alt="Platform settings" loading="lazy" decoding="async" /><figcaption>fig. 25 — platform settings</figcaption></figure>
+<p><strong>Understanding scan results.</strong> Most findings on a generated server image come from the <strong>base image's OS packages</strong> — not your server code or its Python dependencies (the fastmcp dependency tree typically scans clean). On the Debian base the majority (~77%) are attributed to <code>linux-libc-dev</code>, which ships only Linux kernel <em>headers</em>: a container uses the host's kernel, so those kernel CVEs are not exploitable through the image, and none have a fix. Two ways to cut the noise:</p>
+<ul><li><strong>Use a minimal base.</strong> The DHI <strong>Alpine</strong> variant ships no <code>linux-libc-dev</code> and scans essentially clean — set it under <em>MCP server base images</em>. Trade-off: musl-based, so a pip package without a <code>musllinux</code> wheel would have to compile from source at build time.</li><li><strong>Suppress the non-applicable package.</strong> For Roundhouse's own CI / local Trivy runs, <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/deploy/trivy/ignore-policy.rego" target="_blank" rel="noopener"><code>deploy/trivy/ignore-policy.rego</code></a> drops <code>linux-libc-dev</code>. Harbor's built-in scanner only supports CVE-ID allowlists per project (not per package), so on Harbor prefer the minimal-base approach.</li></ul>
 <h3 id="users">Users<a class="anchor" href="#users" aria-label="link to section">#</a></h3>
 <p>User accounts with role assignment. The seeded demo includes a handful of operators alongside the platform admin; superadmins can reset passwords and revoke access from this page.</p>
-<figure><img src="screenshots/dark/51-users.png?v=836ac51d" alt="Users" loading="lazy" decoding="async" /><figcaption>fig. 26 — users</figcaption></figure>
+<figure><img src="screenshots/dark/51-users.png?v=4a17e253" alt="Users" loading="lazy" decoding="async" /><figcaption>fig. 26 — users</figcaption></figure>
 <h3 id="teams">Teams<a class="anchor" href="#teams" aria-label="link to section">#</a></h3>
 <p>Teams group users into shared-access bundles. A team can own one or more servers, and any team member inherits access to those servers without needing per-server token grants. The seeded demo creates three railroad departments — Operations, Maintenance of Way, and Revenue Service — each with its own member roster.</p>
-<figure><img src="screenshots/dark/52-teams.png?v=c106484d" alt="Teams" loading="lazy" decoding="async" /><figcaption>fig. 27 — teams</figcaption></figure>
+<figure><img src="screenshots/dark/52-teams.png?v=7a03a05f" alt="Teams" loading="lazy" decoding="async" /><figcaption>fig. 27 — teams</figcaption></figure>
 <h3 id="audit-log">Audit log<a class="anchor" href="#audit-log" aria-label="link to section">#</a></h3>
 <p>Every state-mutating action — server create/delete, env-var change, token rotation — is recorded with the acting user, target, and a structured detail payload.</p>
-<figure><img src="screenshots/dark/53-audit.png?v=ac2a78c7" alt="Audit log" loading="lazy" decoding="async" /><figcaption>fig. 28 — audit log</figcaption></figure>
+<figure><img src="screenshots/dark/53-audit.png?v=5084cbc3" alt="Audit log" loading="lazy" decoding="async" /><figcaption>fig. 28 — audit log</figcaption></figure>
+<h3 id="integrations">Integrations<a class="anchor" href="#integrations" aria-label="link to section">#</a></h3>
+<p>Integrations let another system — an agent platform, a portal, a CMDB — list this instance's MCP servers itself instead of having people copy URLs across. Super-admins manage them under <strong>Platform Settings → Integrations</strong>:</p>
+<ol><li><strong>Add integration</strong>, name it, and choose <strong>server access</strong>. New integrations see <em>no servers</em> until you pick <em>all servers</em>, servers owned by selected teams, or specific servers.</li><li>Open <strong>Keys</strong> and create a key. It defaults to a 90-day expiry (<em>never expires</em> is available but discouraged). The key is shown <strong>once</strong> — copy it into the other system. To rotate, create a new key, switch the system over, then revoke the old one.</li></ol>
+<p>The system then calls the read-only catalog with the key:</p>
+<div class="codeblock"><div class="codebar">bash</div><pre><code>curl -H "Authorization: Bearer rhik_…" https://mcp.example.com/api/integrations/v1/servers
+curl -H "Authorization: Bearer rhik_…" https://mcp.example.com/api/integrations/v1/servers/&lt;name&gt;</code></pre></div>
+<p>Each entry carries the server's name, description, MCP URL, status, owning teams, enabled tools/resources/prompts (with tool parameters and required scopes), the server's scopes, and whether callers need a token. It never includes environment variables, secrets, source code, assets, tokens or owner emails. Servers that were never deployed are left out; servers outside the integration's access return <code>404</code>. Responses carry an <code>ETag</code> so pollers can send <code>If-None-Match</code> and get a cheap <code>304</code>.</p>
+<p>Integration keys work <strong>only</strong> on <code>/api/integrations/v1</code> — they can't manage servers, users or settings. Every catalog read is recorded in the <strong>Integrations</strong> log context with the key and caller IP, and each key shows when and from where it was last used. Disabling the integration or revoking a key takes effect immediately.</p>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="configuration-reference">Configuration reference<a class="anchor" href="#configuration-reference" aria-label="link to section">#</a></h2>
 <p>Everything reads from environment variables — see <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/.env.example" target="_blank" rel="noopener"><code>.env.example</code></a> for the full list. The knobs you'll actually touch:</p>
-<div class="tablewrap"><table><thead><tr><th>Variable</th><th>Purpose</th></tr></thead><tbody><tr><td><code>APP_KEY</code></td><td><code>base64:&lt;32 random bytes&gt;</code> — encrypts runtime tokens at rest. Generate with <code>printf 'base64:%s' "$(openssl rand -base64 32)"</code>.</td></tr><tr><td><code>MCP_BASE_URL</code></td><td>The URL clients see for spawned servers. Set this when deploying past localhost.</td></tr><tr><td><code>MCP_DOCKER_HOST</code></td><td><code>/var/run/docker.sock</code> (default) or <code>tcp://socket-proxy:2375</code> for hardened Swarm setups.</td></tr><tr><td><code>MAX_MCP_SERVER_REPLICAS</code></td><td>Per-server replica cap (Swarm only).</td></tr><tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>First-boot seed user. Ignored once a user exists.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Variable</th><th>Purpose</th></tr></thead><tbody><tr><td><code>APP_KEY</code></td><td><code>base64:&lt;32 random bytes&gt;</code> — encrypts runtime tokens at rest. Generate with <code>printf 'base64:%s' "$(openssl rand -base64 32)"</code>.</td></tr><tr><td><code>MCP_BASE_URL</code></td><td>The URL clients see for spawned servers. Set this when deploying past localhost.</td></tr><tr><td><code>MCP_DOCKER_HOST</code></td><td><code>/var/run/docker.sock</code> (default) or <code>tcp://socket-proxy:2375</code> for hardened Swarm setups.</td></tr><tr><td><code>MCP_SERVER_BUILD_IMAGE</code></td><td>Base image for the build stage of generated servers (needs pip + apt/apk). Default <code>python:3.14-slim</code>. Overridable in <em>Platform settings → MCP server base images</em>.</td></tr><tr><td><code>MCP_SERVER_RUNTIME_IMAGE</code></td><td>Base image for the runtime stage of generated servers. Default <code>python:3.14-slim</code>; hardened deployments point it at a non-root, distroless base (e.g. <code>dhi.io/python:3.14-debian13</code>). Overridable in <em>Platform settings</em>.</td></tr><tr><td><code>MAX_MCP_SERVER_REPLICAS</code></td><td>Per-server replica cap (Swarm only).</td></tr><tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>First-boot seed user. Ignored once a user exists.</td></tr></tbody></table></div>
 <h3 id="behind-a-corporate-tls-inspecting-proxy">Behind a corporate TLS-inspecting proxy<a class="anchor" href="#behind-a-corporate-tls-inspecting-proxy" aria-label="link to section">#</a></h3>
 <p>The published image needs no build, so this only applies if you build from source (<code>docker-compose.dev.yml</code> or your own image). If your network MITMs outbound TLS during image builds, drop the proxy's CA bundle at <code>api/docker/corp-ca.crt</code> before building. The Dockerfiles pick it up automatically; the file is gitignored so it can't be committed by accident. In any other environment, leave it absent and the build skips that step.</p>
 <div class="rule" aria-hidden="true"></div>
 <h2 id="deployment-modes">Deployment modes<a class="anchor" href="#deployment-modes" aria-label="link to section">#</a></h2>
-<div class="tablewrap"><table><thead><tr><th>Mode</th><th>File</th><th>Best for</th></tr></thead><tbody><tr><td><strong>Local / single-host</strong></td><td><a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-compose.yml" target="_blank" rel="noopener"><code>docker-compose.yml</code></a></td><td>Trying it out, small teams, hosting on one box. Pulls the published image — no clone or build. Single Docker daemon, Traefik on the same socket.</td></tr><tr><td><strong>Docker Swarm</strong></td><td><a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.yml" target="_blank" rel="noopener"><code>docker-stack.yml</code></a></td><td>Multi-node, scoped socket proxies. Sits behind a cluster ingress that terminates TLS — or terminates HTTPS itself with the <a href="#terminating-tls-on-roundhouses-own-ingress">self-managed TLS overlay</a> (upload the cert from the dashboard, no upstream proxy needed).</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Mode</th><th>File</th><th>Best for</th></tr></thead><tbody><tr><td><strong>Local / single-host</strong></td><td><a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-compose.yml" target="_blank" rel="noopener"><code>docker-compose.yml</code></a></td><td>Trying it out, small teams, hosting on one box. Pulls the published image — no clone or build. Single Docker daemon, Traefik on the same socket.</td></tr><tr><td><strong>Docker Swarm</strong></td><td><a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.yml" target="_blank" rel="noopener"><code>docker-stack.yml</code></a></td><td>Multi-node, scoped socket proxies. Sits behind a cluster ingress that terminates TLS — or terminates HTTPS itself with the <a href="#terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy">self-managed TLS overlay</a> (upload the cert from the dashboard, no upstream proxy needed).</td></tr></tbody></table></div>
 <p>Both modes are fully self-contained — well suited to air-gapped and restricted networks where outbound connectivity and cloud integrations aren't an option.</p>
 <h2 id="extending-the-swarm-stack">Extending the Swarm stack<a class="anchor" href="#extending-the-swarm-stack" aria-label="link to section">#</a></h2>
 <p>The shipped <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.yml" target="_blank" rel="noopener"><code>docker-stack.yml</code></a> is fully self-contained: it references only public images (the Roundhouse platform-api image is published to GHCR), configures its embedded Traefik via CLI flags, and depends on no other file in this repository. <strong>Deploying needs nothing but the stack file itself</strong> — download <code>docker-stack.yml</code>, write a small overlay for your environment, and <code>docker stack deploy</code>. There's no clone, no local build, and no upstream to track.</p>
-<blockquote><p><strong>Letting Roundhouse terminate TLS itself?</strong> Then you likely don't need to write an overlay at all — the shipped <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.tls.override.yml" target="_blank" rel="noopener"><code>docker-stack.tls.override.yml</code></a> is the complete second file, and the front-proxy network (<code>PUBLIC_INGRESS_NETWORK</code>) does not apply. Skip straight to <a href="#terminating-tls-on-roundhouses-own-ingress">Terminating TLS on Roundhouse itself</a>. The overlay mechanics below only matter if you're layering site-specific config — a front proxy, node pins, a pinned image version.</p></blockquote>
+<blockquote><p><strong>Letting Roundhouse terminate TLS itself?</strong> Then you likely don't need to write an overlay at all — the shipped <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.tls.override.yml" target="_blank" rel="noopener"><code>docker-stack.tls.override.yml</code></a> is the complete second file, and the front-proxy network (<code>PUBLIC_INGRESS_NETWORK</code>) does not apply: published ports reach Traefik directly, with no user-created network in between. Skip straight to <a href="#terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy">Terminating TLS on Roundhouse's own ingress</a>. The overlay mechanics below only matter if you're layering site-specific config — a front proxy, node pins, a pinned image version.</p></blockquote>
 <p>Anything specific to <strong>your</strong> environment — a front reverse-proxy network, node placement, a pinned image version, extra labels — belongs in a separate overlay file you own, layered on at deploy time rather than edited into the base. Keeping site-specific changes out of the base is what lets you drop in a new release of <code>docker-stack.yml</code> without re-applying your edits.</p>
 <p>Docker Swarm merges multiple stack files left to right, so you point <code>docker stack deploy</code> at both:</p>
 <div class="codeblock"><div class="codebar">bash</div><pre><code>docker stack deploy \
@@ -556,10 +579,7 @@ docker compose down -v     # wipe everything</code></pre></div>
 <p>A ready-to-copy starting point lives at <a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.override.example.yml" target="_blank" rel="noopener"><code>docker-stack.override.example.yml</code></a>. Copy it to <code>docker-stack.override.yml</code>, keep the blocks you need, and edit.</p>
 <h3 id="how-the-merge-behaves">How the merge behaves<a class="anchor" href="#how-the-merge-behaves" aria-label="link to section">#</a></h3>
 <p>Two rules cover almost everything you'll want to add:</p>
-<ul><li><strong>Service <code>networks</code> are unioned.</strong> Listing a network under a service in the</li></ul>
-<p>overlay <em>adds</em> it — the service keeps the networks the base gave it. This is   how you attach the embedded Traefik to your front proxy network without   touching the base file.</p>
-<ul><li><strong>Placement <code>constraints</code> append, and Swarm ANDs them.</strong> Overlay constraints</li></ul>
-<p>are added to whatever the base declared. Because they AND together, an overlay   can only make scheduling <strong>more</strong> restrictive — it cannot remove a constraint   the base set. So the base carries only universally-true constraints; anything   topology-specific goes in your overlay.</p>
+<ul><li><strong>Service <code>networks</code> are unioned.</strong> Listing a network under a service in the overlay <em>adds</em> it — the service keeps the networks the base gave it. This is how you attach the embedded Traefik to your front proxy network without touching the base file.</li><li><strong>Placement <code>constraints</code> append, and Swarm ANDs them.</strong> Overlay constraints are added to whatever the base declared. Because they AND together, an overlay can only make scheduling <strong>more</strong> restrictive — it cannot remove a constraint the base set. So the base carries only universally-true constraints; anything topology-specific goes in your overlay.</li></ul>
 <p>Render the merged result before deploying — this resolves both files and prints the final stack without deploying anything:</p>
 <div class="codeblock"><div class="codebar">bash</div><pre><code>docker stack config -c docker-stack.yml -c docker-stack.override.yml</code></pre></div>
 <h3 id="front-reverse-proxy-network">Front reverse-proxy network<a class="anchor" href="#front-reverse-proxy-network" aria-label="link to section">#</a></h3>
@@ -575,14 +595,21 @@ networks:
     external: true
     name: ${PUBLIC_INGRESS_NETWORK:-public-ingress}</code></pre></div>
 <p><code>external: true</code> means Docker will <strong>not</strong> create the network — it must already exist before you deploy, owned by whatever runs your ingress. Create it once with <code>docker network create --driver overlay --attachable &lt;name&gt;</code> (or let your front proxy — Caddy, nginx, Traefik, … — create it), and set <code>PUBLIC_INGRESS_NETWORK</code> if the real name differs from the default.</p>
-<h3 id="terminating-tls-on-roundhouses-own-ingress">Terminating TLS on Roundhouse itself<a class="anchor" href="#terminating-tls-on-roundhouses-own-ingress" aria-label="link to section">#</a></h3>
-<p>For a dedicated Swarm cluster where Roundhouse owns the hostname, the upstream reverse proxy is unnecessary — the embedded Traefik can terminate HTTPS itself. Deploy with the self-managed TLS overlay <strong>instead of</strong> a front-proxy overlay:</p>
+<h3 id="terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy"><span id="terminating-tls-on-roundhouses-own-ingress"></span>Terminating TLS on Roundhouse's own ingress (no upstream proxy)<a class="anchor" href="#terminating-tls-on-roundhouses-own-ingress-no-upstream-proxy" aria-label="link to section">#</a></h3>
+<p>For a dedicated Swarm cluster where Roundhouse owns the hostname, the upstream reverse proxy is unnecessary — the embedded Traefik can terminate HTTPS itself. Deploy with the self-managed TLS overlay <strong>instead of</strong> the front-proxy one:</p>
 <div class="codeblock"><div class="codebar">bash</div><pre><code>docker stack deploy \
   -c docker-stack.yml \
   -c docker-stack.tls.override.yml \
   roundhouse</code></pre></div>
-<p>The overlay (<a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.tls.override.yml" target="_blank" rel="noopener"><code>docker-stack.tls.override.yml</code></a>) publishes <code>:443</code>, adds a <code>websecure</code> entrypoint that redirects HTTP → HTTPS, and turns on the <strong>Platform Settings → HTTPS certificate</strong> panel. This mode needs no overlay of your own, no external network, and no <code>PUBLIC_INGRESS_NETWORK</code> — the two files above are the whole deployment (plus <code>PUBLIC_HOSTNAME</code> and the Swarm secrets the base stack documents).</p>
-<p><strong>Installing your certificate is a UI step, not a deploy step.</strong> Traefik serves a self-signed certificate on <code>:443</code> until you paste your PEM certificate and key under Platform Settings; Roundhouse validates the pair, stores the key encrypted at rest, and delivers everything to Traefik as Swarm secrets with a zero-downtime rolling reload. Rotating the certificate is the same UI step again.</p>
+<p>This overlay (<a href="https://github.com/Karmatek-Consulting-LLC/roundhouse/blob/main/docker-stack.tls.override.yml" target="_blank" rel="noopener"><code>docker-stack.tls.override.yml</code></a>) publishes <code>:443</code>, adds a <code>websecure</code> entrypoint that redirects HTTP → HTTPS, and turns on the <strong>Platform Settings → HTTPS certificate</strong> panel. Like the base stack it references no repo file — download the two stack files and deploy; there is nothing to check out on the host. There is nothing to set up before first boot either: Traefik serves a self-signed certificate on <code>:443</code> until you upload a real one. This mode needs no authored overlay, no external network, and no <code>PUBLIC_INGRESS_NETWORK</code> — the two files above are the whole deployment (plus <code>PUBLIC_HOSTNAME</code> and the Swarm secrets the base stack documents).</p>
+<p><strong>Installing your certificate is a UI step, not a deploy step.</strong> In Platform Settings, paste your PEM certificate (leaf + intermediates, in chain order) and its unencrypted private key, and save. Roundhouse validates the pair, stores it (the key encrypted at rest with <code>APP_KEY</code>), and delivers it to Traefik as Swarm secrets — the cert, the key, and Traefik's default-certificate config, all cluster-distributed via Raft, so no shared volume is needed and Traefik stays freely schedulable. Rotating the certificate is the same UI step again; it triggers a rolling reload of the Traefik tasks one node at a time, so with more than one node the rollout is gapless.</p>
+<p><strong>Traefik runs as one task per node in this mode.</strong> The overlay publishes <code>:80</code>/<code>:443</code> in host mode (to keep the real client IP) and sets <code>deploy.mode: global</code>, so every node binds the ports and every A record in a round-robin DNS pool answers. The two go together: host-mode ports only bind on nodes that actually run a task, so a plain replicated service would leave the other nodes silently refusing connections.</p>
+<blockquote><p><strong>Upgrading an existing TLS deployment to the global Traefik?</strong> Swarm cannot switch a service between <code>replicated</code> and <code>global</code> in place — a stack deploy fails on Traefik only, with <code>service mode change is not allowed</code>, and leaves the old single-replica task running. Remove the service once and redeploy:</p>
+<div class="codeblock"><div class="codebar">bash</div><pre><code>docker service rm roundhouse_traefik
+docker stack deploy -c docker-stack.yml -c docker-stack.tls.override.yml roundhouse</code></pre></div>
+<p>Expect a brief ingress-only gap (roughly 10–30 s) while the new tasks start; Postgres, the platform API and the MCP servers keep running. The recreated service starts with Traefik's self-signed certificate; the app's reconcile loop re-attaches your uploaded certificate within about two minutes, or re-save it under <strong>Platform Settings → HTTPS certificate</strong> to push it immediately. This is a one-time step; later deploys update in place.</p></blockquote>
+<p>This trades a small widening of the API socket-proxy (the overlay grants it <code>SECRETS: 1</code> so the app can manage the cert secret) for dropping the entire upstream proxy and its cert lifecycle. Servers created <strong>before</strong> switching to this mode keep their old HTTP-only routing labels until recreated — redeploy or restart them once after enabling it.</p>
+<blockquote><p>Prefer managing the certificate outside the app? Point the base stack at a front reverse proxy (the standard overlay) and terminate TLS there instead; this self-managed overlay is the zero-touch, no-upstream path.</p></blockquote>
 <h3 id="pinning-a-service-to-a-node">Pinning a service to a node<a class="anchor" href="#pinning-a-service-to-a-node" aria-label="link to section">#</a></h3>
 <p>To keep a stateful service on a particular node — say Postgres on the box with fast persistent storage — label the node and constrain the service:</p>
 <div class="codeblock"><div class="codebar">yaml</div><pre><code>services:
